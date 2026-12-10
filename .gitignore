@@ -1,0 +1,34 @@
+# --- Python bytecode ---
+__pycache__/
+*.py[cod]
+
+# --- Virtual environment (rebuilt any time with `uv sync`) ---
+.venv/
+
+# --- Tool caches ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Build output (uv build, PyInstaller) ---
+build/
+dist/
+
+# --- IDE settings (personal, not shared) ---
+.idea/
+
+# --- Secrets and local configuration ---
+.env
+.env.*
+
+# --- Application data (safety net) ---
+# Screener stores its database, screenshots and logs in the user's AppData
+# folder, not in the repository. These patterns catch mistakes, such as
+# running the app with a misconfigured data directory.
+*.db
+*.sqlite
+*.sqlite3
+*.log
+screenshots/
