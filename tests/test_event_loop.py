@@ -7,6 +7,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 from qasync import QEventLoop
 
+from screener.infrastructure.single_instance import SingleInstance
 from screener.main import run
 from screener.ui.main_window import MainWindow
 
@@ -28,9 +29,10 @@ def test_qt_stays_responsive_during_slow_work(qt_app: QApplication) -> None:
 
 def test_app_keeps_running_until_quit(qt_app: QApplication) -> None:
     qt_app.setQuitOnLastWindowClosed(False)
+    instance = SingleInstance("unused")
 
     async def scenario() -> None:
-        app_task = asyncio.create_task(run(qt_app))
+        app_task = asyncio.create_task(run(qt_app, instance))
         await asyncio.sleep(0.1)
         window = next(
             widget
@@ -42,6 +44,9 @@ def test_app_keeps_running_until_quit(qt_app: QApplication) -> None:
         await asyncio.sleep(0.1)
         assert not window.isVisible()
         assert not app_task.done()
+
+        instance.show_requested.emit()
+        assert window.isVisible()
 
         window.quit_button.click()
         await asyncio.wait_for(app_task, timeout=5)
