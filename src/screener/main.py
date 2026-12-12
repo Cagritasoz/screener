@@ -9,7 +9,11 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 from qasync import QEventLoop
 
-from screener.infrastructure.single_instance import SingleInstance, StartResult
+from screener.infrastructure.single_instance import (
+    SingleInstance,
+    SingleInstanceError,
+    StartResult,
+)
 from screener.ui.main_window import MainWindow
 from screener.ui.tray_icon import TrayIcon
 
@@ -48,7 +52,11 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
 
     instance = SingleInstance(f"Screener-{getpass.getuser()}")
-    result = instance.start()
+    try:
+        result = instance.start()
+    except SingleInstanceError as error:
+        QMessageBox.critical(None, "Screener", f"Screener couldn't start.\n\n{error}")
+        return 1
     if result is StartResult.NOTIFIED:
         return 0
     if result is StartResult.NO_ANSWER:

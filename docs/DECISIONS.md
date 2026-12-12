@@ -331,5 +331,6 @@ Both names include the Windows username, and the pipe accepts only the same user
 - *A localhost port:* may already be in use, and any program on the PC can connect to it.
 
 **Consequences.** Windows releases the mutex even after a crash, so there is nothing to clean up. If the first
-copy is frozen, the new one reports it instead of exiting silently. Windows may refuse to put the window in
-front and flash its taskbar button instead. The code is specific to Windows.
+copy is frozen, the new one reports it instead of exiting silently. If Windows cannot create the mutex or the
+pipe, Screener shows that error and does not start. Windows may refuse to put the window in front and flash
+its taskbar button instead. The code is specific to Windows.

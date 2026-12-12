@@ -8,6 +8,7 @@ from enum import Enum, auto
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
+ERROR_ACCESS_DENIED = 5
 ERROR_ALREADY_EXISTS = 183
 ASFW_ANY = 0xFFFFFFFF
 
@@ -20,6 +21,10 @@ _kernel32.CreateMutexW.restype = wintypes.HANDLE
 _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 _user32 = ctypes.WinDLL("user32")
 _user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+
+
+class SingleInstanceError(Exception):
+    """Windows could not create the mutex or the pipe, so Screener cannot start safely."""
 
 
 class StartResult(Enum):
@@ -51,7 +56,10 @@ class SingleInstance(QObject):
         self._server.newConnection.connect(self._on_connection)
 
     def start(self, timeout_s: float = 2.0) -> StartResult:
-        """Become the first copy or notify it, retrying while the other one starts or quits."""
+        """Become the first copy or notify it, retrying while the other one starts or quits.
+
+        Raises SingleInstanceError if Windows could not create the mutex or the pipe.
+        """
         deadline = time.monotonic() + timeout_s
         while True:
             if self.claim():
@@ -63,17 +71,29 @@ class SingleInstance(QObject):
             time.sleep(0.05)
 
     def claim(self) -> bool:
-        """Try to become the first copy, and start listening for later ones."""
+        """Try to become the first copy, and start listening for later ones.
+
+        Returns False only if another copy holds the name. Raises SingleInstanceError if Windows
+        could not create the mutex or the pipe.
+        """
         mutex = _kernel32.CreateMutexW(None, False, self.name)
+        error = ctypes.get_last_error()
         if not mutex:
-            return False
-        if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
+            if error == ERROR_ACCESS_DENIED:
+                # The name exists but this copy may not open it, for example because the first
+                # copy runs as administrator.
+                return False
+            raise SingleInstanceError(f"Could not create the mutex: {ctypes.WinError(error)}")
+        if error == ERROR_ALREADY_EXISTS:
             # Windows still returned a handle. Keeping it open would keep the name taken.
             _kernel32.CloseHandle(mutex)
             return False
 
         self._mutex = mutex
-        self._server.listen(self.name)
+        if not self._server.listen(self.name):
+            reason = self._server.errorString()
+            self.close()
+            raise SingleInstanceError(f"Could not listen on the pipe: {reason}")
         return True
 
     def notify_first(self, timeout_ms: int = 2000) -> bool:
