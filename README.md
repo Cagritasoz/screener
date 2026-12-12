@@ -3,7 +3,7 @@
 Windows desktop app that captures screenshots, sends them to a vision-capable LLM,
 and pushes concise answers to your phone via ntfy.
 
-> **Status:** early development (Milestone 0: project setup).
+> **Status:** early development (Milestone 2: desktop foundation).
 
 ## Development
 
