@@ -25,3 +25,12 @@ class MainWindow(QMainWindow):
         content = QWidget()
         content.setLayout(layout)
         self.setCentralWidget(content)
+
+    def show_in_front(self) -> None:
+        """Show the window above other windows, even if it was hidden or minimized."""
+        if self.isMinimized():
+            self.showNormal()
+        else:
+            self.show()
+        self.raise_()
+        self.activateWindow()
