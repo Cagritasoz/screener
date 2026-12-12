@@ -3,7 +3,7 @@
 The authoritative description of what Screener does and how it is built. The reasoning behind each
 choice is in [DECISIONS.md](DECISIONS.md), referenced here as ADR-001, ADR-002 and so on.
 
-**Status:** approved on 2026-12-12. No application functionality is implemented yet.
+**Status:** approved on 2026-12-12. Milestone 2 (desktop foundation) is in progress.
 
 **How to read the labels**
 
@@ -482,7 +482,7 @@ The order differs from the original plan where noted.
 | # | Milestone | Acceptance criteria |
 |---|---|---|
 | **0** | **Environment and repository** (complete) | CI passes on GitHub, and `main` rejects direct pushes |
-| **1** | **Architecture documentation** | Both documents are reviewed, approved and merged |
+| **1** | **Architecture documentation** (complete) | Both documents are reviewed, approved and merged |
 | **2** | **Desktop foundation** | The app runs from the tray, opens a window and exits cleanly. A second launch shows the first instance. Settings survive a restart. Logs are written to the data folder. An async task runs without freezing the window |
 | **3** | **Screenshot capture** | The hotkey opens the overlay, and only the selected region is produced. Esc cancels. It is correct on two monitors with different scaling. A hotkey conflict shows a clear message |
 | **4** | **Persistence** (was 5) | Migrations create the schema in an empty folder and upgrade an existing database. Invalid state transitions are rejected. No database call runs on the UI thread |
