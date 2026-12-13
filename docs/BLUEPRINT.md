@@ -108,6 +108,8 @@ Screener is a **single process** divided into layers (ADR-002). Dependencies poi
 defines the interfaces it needs, and outer layers implement them. This is the same idea as Spring
 services depending on repository interfaces.
 
+Only one copy of Screener runs at a time. Starting it again shows the window of the running copy (ADR-014).
+
 ```mermaid
 flowchart TB
     UI["UI<br/>tray, overlay, settings, history"]

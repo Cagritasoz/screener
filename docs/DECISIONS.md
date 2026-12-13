@@ -24,6 +24,7 @@ Why Screener is built the way it is. The resulting design is described in [BLUEP
 | [011](#adr-011-ntfysh-with-at-least-once-delivery) | ntfy.sh with at-least-once delivery | Accepted |
 | [012](#adr-012-protected-main-with-squash-merges) | Protected main with squash merges | Accepted |
 | [013](#adr-013-short-answer-first-then-details) | Short answer first, then details | Accepted |
+| [014](#adr-014-named-mutex-and-named-pipe-for-a-single-instance) | Named mutex and named pipe for a single instance | Accepted |
 
 ---
 
@@ -306,3 +307,30 @@ follow-up questions share the same streaming code, and text is saved only when c
 marker, in which case the whole response becomes the answer. Committing to an answer before explaining it
 may reduce accuracy, so both orders are tested on questions with known answers, and the more accurate one
 is used.
+
+---
+
+## ADR-014: Named mutex and named pipe for a single instance
+
+**Status:** Accepted, 2026-12-12
+
+**Context.** Screener keeps running in the tray, so it is easy to start it again by accident. Two copies would
+compete for the same hotkey and database. Starting it again should show the copy that is already running.
+
+**Decision.** The first copy claims a Windows named mutex and listens on a named pipe. A later copy finds the
+mutex taken, connects to the pipe, waits for a short reply and exits. The first copy then shows its window.
+Both names include the Windows username, and the pipe accepts only the same user.
+
+**Alternatives**
+
+- *Look for a running process by name:* other programs can have the same name, and two copies started
+  together could both find nothing.
+- *Only a named pipe:* Qt allows two servers to listen on the same name on Windows, so it cannot decide which
+  copy is first.
+- *A lock file:* stays on disk after a crash and must be recognized as outdated.
+- *A localhost port:* may already be in use, and any program on the PC can connect to it.
+
+**Consequences.** Windows releases the mutex even after a crash, so there is nothing to clean up. If the first
+copy is frozen, the new one reports it instead of exiting silently. If Windows cannot create the mutex or the
+pipe, Screener shows that error and does not start. Windows may refuse to put the window in front and flash
+its taskbar button instead. The code is specific to Windows.
