@@ -3,6 +3,7 @@
 The other copy is always a real second process, because that is what the code is for.
 """
 
+import _winapi
 import asyncio
 import subprocess
 import sys
@@ -115,13 +116,19 @@ def test_name_is_released_when_the_first_copy_is_killed(instance: SingleInstance
 
 
 def test_pipe_failure_is_reported_and_releases_the_name(qt_app: QApplication) -> None:
-    # Windows allows longer names for mutexes than for pipes, so only the pipe fails here.
-    name = f"Screener-test-{uuid.uuid4()}".ljust(255, "x")
+    name = f"Screener-test-{uuid.uuid4()}"
+    # Another program owns the pipe name and allows only one instance of it.
+    blocker = _winapi.CreateNamedPipe(
+        rf"\\.\pipe\{name}", _winapi.PIPE_ACCESS_DUPLEX, 0, 1, 0, 0, 0, 0
+    )
 
-    # If the first attempt kept the mutex, the second would report another copy instead.
-    for _ in range(2):
-        with pytest.raises(SingleInstanceError, match="pipe"):
-            SingleInstance(name).start(timeout_s=0.1)
+    try:
+        # If the first attempt kept the mutex, the second would report another copy instead.
+        for _ in range(2):
+            with pytest.raises(SingleInstanceError, match="pipe"):
+                SingleInstance(name).start(timeout_s=0.1)
+    finally:
+        _winapi.CloseHandle(blocker)
 
 
 def test_mutex_failure_is_not_mistaken_for_another_copy(qt_app: QApplication) -> None:
