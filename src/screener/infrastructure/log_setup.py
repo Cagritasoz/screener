@@ -33,12 +33,14 @@ def configure_logging(log_dir: Path) -> RotatingFileHandler:
     # Screener still works without a log file, so a problem with it must not stop the start.
     with contextlib.suppress(OSError):
         log_dir.mkdir(parents=True, exist_ok=True)
-    # With delay, the file is opened by the first message, not now, at most OLD_LOG_FILES + 1 log files allowed in the directory.
+    # With delay, the file is opened by the first message, not now. Once rotation is allowed, the
+    # folder holds at most OLD_LOG_FILES + 1 log files.
     log_file = RotatingFileHandler(
         log_dir / "screener.log", backupCount=OLD_LOG_FILES, encoding="utf-8", delay=True
     )
     handlers: list[logging.Handler] = [log_file]
-    # A packaged Windows app has no terminal, and then sys.stderr is None, if not append it to the list, writes to stderr by default.
+    # A packaged Windows app has no terminal, and then sys.stderr is None. Otherwise, also log to
+    # the terminal. StreamHandler writes to stderr by default.
     if sys.stderr is not None:
         handlers.append(logging.StreamHandler())
 
@@ -49,7 +51,7 @@ def configure_logging(log_dir: Path) -> RotatingFileHandler:
         root.addHandler(handler)
 
     # Libraries may log private data at lower levels. For example, httpx logs every URL, and the
-    # ntfy topic is part of its URL, setting root loggers level at "warning" is a way to get ahead of it.
+    # ntfy topic is part of its URL. Setting the root logger's level to WARNING prevents that.
     root.setLevel(logging.WARNING)
     logging.getLogger("screener").setLevel(logging.INFO)
 
