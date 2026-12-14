@@ -92,6 +92,7 @@ The time targets are goals to measure in Milestones 3 and 12, not verified resul
 | AI providers | Google GenAI SDK first | Free tier with image input (ADR-009) |
 | Credentials | keyring | Uses Windows Credential Manager (ADR-010) |
 | Notifications | ntfy | Simple HTTP API and an iPhone app (ADR-011) |
+| Logging | Python's built-in `logging` | No extra dependency, and libraries already use it |
 | Quality | pytest, Ruff, mypy | Already enforced in CI |
 | Packaging | PyInstaller | Produces a Windows executable |
 
@@ -410,6 +411,8 @@ Adapters translate every provider error into one of these categories:
 - On exit, Screener stops accepting captures, gives running work a few seconds, then returns it to the
   queue.
 - Only one copy of Screener can run. Starting it again shows the existing window.
+- Errors that nothing else handles are written to `logs\screener.log`, whether they come from Qt, asyncio or
+  another thread. A new file starts at 1 MB, and the last 5 are kept.
 
 ---
 
@@ -432,6 +435,8 @@ Nothing else is sent. Screener has no analytics or telemetry.
 - **The ntfy topic works like a password**, so it is generated randomly. The topic and access token are
   stored in Credential Manager too.
 - **Logs** contain IDs, states and error categories. They never contain screenshots, answers or keys.
+  Libraries may only log warnings and errors, because some log private data at lower levels. For example,
+  httpx logs every URL, which includes the ntfy topic.
 - **Setup shows the provider's privacy notice** before the first screenshot is sent.
 - **Text inside screenshots is untrusted.** It could try to instruct the model, but the model has no
   tools or access to the PC, so the worst result is a wrong answer.

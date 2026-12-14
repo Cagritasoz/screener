@@ -1,12 +1,15 @@
 """Makes sure only one copy of Screener runs at a time."""
 
 import ctypes
+import logging
 import time
 from ctypes import wintypes
 from enum import Enum, auto
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
+
+logger = logging.getLogger(__name__)
 
 ERROR_ACCESS_DENIED = 5
 ERROR_ALREADY_EXISTS = 183
@@ -123,4 +126,5 @@ class SingleInstance(QObject):
             socket.disconnected.connect(socket.deleteLater)
             socket.write(b"ok")
             socket.disconnectFromServer()
+            logger.info("Screener was started again, showing this copy")
             self.show_requested.emit()
