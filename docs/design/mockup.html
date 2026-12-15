@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screener mockup</title>
+<style>
+  /* Only effects that Qt widgets can reproduce: flat colors, borders, rounded corners,
+     linear and radial gradients, hover colors. No shadows, blur or animation. */
+  :root {
+    --titlebar: #1f1f1f;
+    --sidebar: #171717;
+    --sidebar-hover: #232323;
+    --sidebar-selected: #2b2b2b;
+    --chat: #131314;
+    --line: #2c2c2e;
+    --text: #ececec;
+    --muted: #9a9a9f;
+    --faint: #6b6b70;
+    --field: #1e1f20;
+    --field-border: #3a3a3d;
+    --accent: #8ab4f8;
+    --danger: #f28b82;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px 24px 40px;
+    background: #0b0b0c;
+    color: var(--text);
+    font: 14px/1.45 "Segoe UI", sans-serif;
+  }
+  button { font: inherit; color: inherit; }
+
+  /* Scrollbars: transparent track and a rounded gray handle, like QScrollBar style sheets. */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: #3a3a3e; border-radius: 5px;
+    border: 2px solid transparent; background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: #55555a; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+
+  .clean .controls, .clean .icons { display: none; }
+  .clean body { padding: 20px; }
+
+  /* Mockup controls, not part of Screener */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 18px; align-items: center;
+    margin: 0 auto 16px; max-width: 1180px;
+    padding: 10px 14px; border: 1px dashed #444; border-radius: 8px;
+    color: #bbb; font-size: 13px;
+  }
+  .controls strong { color: #fff; margin-right: 6px; }
+  .controls .group { display: flex; gap: 6px; align-items: center; }
+  .controls button {
+    background: #222; border: 1px solid #444; border-radius: 6px;
+    padding: 4px 10px; cursor: pointer;
+  }
+  .controls button.on { background: #3a3f4b; border-color: #8ab4f8; color: #fff; }
+
+  /* Window */
+  .window {
+    width: 1180px; height: 740px; margin: 0 auto;
+    display: grid; grid-template-rows: 32px 1fr;
+    border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden;
+    background: var(--chat);
+  }
+  .titlebar {
+    display: flex; align-items: center; background: var(--titlebar);
+    font-size: 12px; color: #d6d6d6; user-select: none;
+  }
+  .titlebar .app { display: flex; align-items: center; gap: 8px; padding-left: 10px; flex: 1; }
+  .titlebar .app svg { width: 16px; height: 16px; }
+  .caption { display: flex; height: 100%; }
+  .caption div {
+    width: 46px; display: grid; place-items: center; cursor: default;
+  }
+  .caption div:hover { background: #2d2d2d; }
+  .caption div.close:hover { background: #c42b1c; }
+  .caption svg { width: 10px; height: 10px; stroke: #e0e0e0; fill: none; stroke-width: 1; }
+
+  .body { display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--sidebar); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .sidebar .head { padding: 14px 14px 8px; }
+  .search {
+    width: 100%; padding: 7px 10px; border-radius: 8px;
+    background: #202021; border: 1px solid #2f2f31; color: var(--muted); font-size: 13px;
+  }
+  .section { padding: 12px 16px 6px; font-size: 12px; color: var(--faint); }
+  .list { flex: 1; overflow-y: auto; padding: 0 8px; }
+  .item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; margin: 1px 0; border-radius: 8px; cursor: pointer;
+    color: var(--text);
+  }
+  .item:hover { background: var(--sidebar-hover); }
+  .item.selected { background: var(--sidebar-selected); }
+  .item .name { flex: 1; white-space: nowrap; }
+  .item .time { color: var(--faint); font-size: 12px; }
+  .item .delete {
+    display: none; width: 24px; height: 24px; border-radius: 6px;
+    place-items: center; color: var(--muted); background: none; border: none; cursor: pointer;
+  }
+  .item:hover .time { display: none; }
+  .item:hover .delete { display: grid; }
+  .item .delete:hover { background: #3a2a2a; color: var(--danger); }
+  .item .delete svg, .footer svg { width: 16px; height: 16px; }
+  .footer {
+    border-top: 1px solid var(--line); padding: 10px 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .footer .settings {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    border-radius: 8px; background: none; border: none; cursor: pointer;
+  }
+  .footer .settings:hover, .footer .settings.on { background: var(--sidebar-hover); }
+  .footer .usage { margin-left: auto; color: var(--faint); font-size: 12px; text-align: right; }
+
+  /* Chat area with a Gemini-like gradient: radial gradients only, which QPainter can draw. */
+  .main { position: relative; min-height: 0; display: flex; flex-direction: column; }
+  .main.gradient {
+    background:
+      radial-gradient(ellipse 65% 50% at 15% 0%, rgba(66, 133, 244, 0.30), transparent 72%),
+      radial-gradient(ellipse 60% 50% at 88% 4%, rgba(155, 114, 203, 0.28), transparent 72%),
+      radial-gradient(ellipse 55% 40% at 55% 100%, rgba(217, 101, 112, 0.12), transparent 72%),
+      var(--chat);
+  }
+  .main.gradient.soft {
+    background:
+      radial-gradient(ellipse 60% 40% at 30% 0%, rgba(66, 133, 244, 0.10), transparent 70%),
+      radial-gradient(ellipse 55% 40% at 80% 0%, rgba(155, 114, 203, 0.09), transparent 70%),
+      var(--chat);
+  }
+  .main.gradient.strong {
+    background:
+      radial-gradient(ellipse 70% 55% at 15% 0%, rgba(66, 133, 244, 0.45), transparent 72%),
+      radial-gradient(ellipse 65% 55% at 88% 4%, rgba(155, 114, 203, 0.42), transparent 72%),
+      radial-gradient(ellipse 60% 45% at 55% 100%, rgba(217, 101, 112, 0.20), transparent 72%),
+      var(--chat);
+  }
+  .main.gradient.none { background: var(--chat); }
+
+  .chat-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 28px; border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .chat-head .title { font-weight: 600; }
+  .chat-head .meta { color: var(--muted); font-size: 12px; }
+  .chat-head .open {
+    margin-left: auto; display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid var(--field-border);
+  }
+  .chat-head .open:hover { background: rgba(255, 255, 255, 0.1); }
+  .chat-head .open svg { width: 14px; height: 14px; }
+
+  .messages { flex: 1; overflow-y: auto; padding: 20px 0 8px; }
+  .column { width: 720px; margin: 0 auto; }
+  .thumb {
+    display: block; width: 300px; border-radius: 10px; overflow: hidden; cursor: zoom-in;
+    border: 1px solid var(--field-border); margin-bottom: 6px;
+  }
+  .thumb svg { display: block; width: 100%; height: auto; }
+  .thumb-note { color: var(--faint); font-size: 12px; margin-bottom: 18px; }
+  .answer-label { color: var(--muted); font-size: 12px; margin: 0 0 4px; }
+  .short {
+    font-size: 22px; font-weight: 600; margin-bottom: 10px;
+  }
+  .details { color: #d4d4d8; margin-bottom: 8px; }
+  .status { color: var(--faint); font-size: 12px; margin-bottom: 22px; display: flex; gap: 6px; align-items: center; }
+  .status svg { width: 13px; height: 13px; stroke: #81c995; }
+  .user {
+    margin: 0 0 18px auto; max-width: 70%; width: fit-content;
+    background: #2a2b2e; border-radius: 16px 16px 4px 16px; padding: 9px 14px;
+  }
+  .assistant { margin-bottom: 20px; color: #d4d4d8; }
+  .assistant .model { color: var(--faint); font-size: 12px; margin-top: 6px; }
+  code { font-family: Consolas, monospace; background: #232325; padding: 1px 5px; border-radius: 4px; }
+
+  .composer-wrap { padding: 8px 0 18px; }
+  .composer {
+    background: var(--field); border: 1px solid var(--field-border); border-radius: 18px;
+    padding: 12px 14px 8px;
+  }
+  .composer .input { color: var(--faint); min-height: 24px; }
+  .composer .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .pick {
+    display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px;
+    background: none; border: 1px solid transparent; color: var(--muted); font-size: 13px; cursor: pointer;
+  }
+  .pick:hover { background: #2a2b2e; color: var(--text); }
+  .pick svg { width: 10px; height: 10px; }
+  .send {
+    margin-left: auto; width: 32px; height: 32px; border-radius: 50%; border: none;
+    background: #e8eaed; display: grid; place-items: center; cursor: pointer;
+  }
+  .send svg { width: 16px; height: 16px; stroke: #131314; }
+  .hint { text-align: center; color: var(--faint); font-size: 11px; margin-top: 8px; }
+
+  /* Empty state */
+  .empty { flex: 1; display: grid; place-items: center; text-align: center; }
+  .empty svg { width: 72px; height: 72px; margin-bottom: 14px; }
+  .empty h2 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+  .empty p { margin: 0; color: var(--muted); }
+  kbd {
+    font: 12px Consolas, monospace; padding: 2px 6px; border-radius: 5px;
+    border: 1px solid var(--field-border); background: #202021; color: var(--text);
+  }
+
+  /* Settings */
+  .settings-page { flex: 1; display: grid; grid-template-columns: 190px 1fr; min-height: 0; }
+  .settings-nav { padding: 24px 10px; border-right: 1px solid var(--line); }
+  .settings-nav h2 { font-size: 18px; margin: 0 10px 14px; font-weight: 600; }
+  .settings-nav div { padding: 7px 10px; border-radius: 8px; color: var(--muted); cursor: pointer; }
+  .settings-nav div:hover { background: #1f1f21; }
+  .settings-nav div.on { background: #26272a; color: var(--text); }
+  .settings-body { padding: 24px 36px; overflow-y: auto; }
+  .settings-body h3 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+  .settings-body .sub { color: var(--muted); margin-bottom: 18px; }
+  .setting {
+    display: flex; align-items: center; gap: 16px; padding: 14px 0;
+    border-bottom: 1px solid var(--line); max-width: 640px;
+  }
+  .setting .label { flex: 1; }
+  .setting .label small { display: block; color: var(--muted); font-size: 12px; }
+  .toggle { width: 40px; height: 22px; border-radius: 11px; background: #3a3a3d; position: relative; cursor: pointer; }
+  .toggle::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+    border-radius: 50%; background: #c8c8cc;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { left: 21px; background: #131314; }
+  .btn {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid var(--field-border);
+    background: #232325; cursor: pointer;
+  }
+  .btn:hover { background: #2c2c2f; }
+  .later { color: var(--faint); font-size: 11px; margin-left: 6px; }
+
+  /* Delete confirmation */
+  .overlay {
+    position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55);
+    display: none; place-items: center;
+  }
+  .overlay.show { display: grid; }
+  .dialog {
+    width: 380px; background: #202022; border: 1px solid var(--field-border);
+    border-radius: 12px; padding: 20px;
+  }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 18px; color: var(--muted); }
+  .dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn.danger { background: #8c1d18; border-color: #8c1d18; }
+  .btn.danger:hover { background: #a3241e; }
+  .window-wrap { position: relative; width: 1180px; margin: 0 auto; }
+
+  /* Large screenshot view */
+  .viewer { position: absolute; inset: 32px 0 0 0; background: rgba(0, 0, 0, 0.85); display: none; place-items: center; }
+  .viewer.show { display: grid; }
+  .viewer svg { width: 760px; border-radius: 8px; border: 1px solid #444; }
+  .viewer small { display: block; text-align: center; color: var(--muted); margin-top: 8px; }
+
+  /* Icon sheet */
+  .icons { max-width: 1180px; margin: 28px auto 0; }
+  .icons h2 { font-size: 16px; margin: 0 0 4px; }
+  .icons > p { color: var(--muted); margin: 0 0 14px; }
+  .icon-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .icon-card {
+    border: 1px solid #2c2c2e; border-radius: 10px; padding: 16px; background: #141415; cursor: pointer;
+  }
+  .icon-card.on { border-color: var(--accent); }
+  .icon-card .sizes { display: flex; align-items: end; gap: 16px; margin-bottom: 12px; }
+  .icon-card .taskbar {
+    display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px;
+    background: #202020; font-size: 12px; color: #ccc; margin-bottom: 8px;
+  }
+  .icon-card .name { font-weight: 600; }
+  .icon-card .desc { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <div class="group"><strong>View</strong>
+    <button data-view="chat" class="on">Chat</button>
+    <button data-view="empty">No screenshots yet</button>
+    <button data-view="settings">Settings</button>
+  </div>
+  <div class="group"><strong>Preview</strong>
+    <button data-preview="a" class="on">A: picture above the chat</button>
+    <button data-preview="b">B: "Open screenshot" button</button>
+  </div>
+  <div class="group"><strong>Gradient</strong>
+    <button data-gradient="" class="on">Normal</button>
+    <button data-gradient="strong">Strong</button>
+    <button data-gradient="soft">Soft</button>
+    <button data-gradient="none">None</button>
+  </div>
+  <div class="group" style="color:#888">Hover a screenshot to see its delete button. Click the picture to enlarge it.</div>
+</div>
+
+<div class="window-wrap">
+<div class="window">
+  <div class="titlebar">
+    <div class="app"><span class="app-icon"></span>Screener</div>
+    <div class="caption">
+      <div title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></div>
+      <div title="Maximize"><svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" rx="1"/></svg></div>
+      <div class="close" title="Close to tray"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></div>
+    </div>
+  </div>
+
+  <div class="body">
+    <aside class="sidebar">
+      <div class="head"><div class="search">Search screenshots</div></div>
+      <div class="list" id="list"></div>
+      <div class="footer">
+        <button class="settings" id="settings-button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          Settings
+        </button>
+        <div class="usage">34 requests today</div>
+      </div>
+    </aside>
+
+    <main class="main gradient" id="main"></main>
+  </div>
+</div>
+
+<div class="overlay" id="confirm">
+  <div class="dialog">
+    <h3 id="confirm-title">Delete screenshot-6?</h3>
+    <p>The screenshot and its chat will be deleted from this PC. This can't be undone.</p>
+    <div class="buttons">
+      <button class="btn" id="cancel">Cancel</button>
+      <button class="btn danger" id="cancel2">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="viewer" id="viewer"><div><span id="viewer-image"></span><small>Click anywhere to close</small></div></div>
+</div>
+
+<section class="icons">
+  <h2>Icon options</h2>
+  <p>Our own drawing of the style you chose: four selection corners around a camera. Click one to use it in the window above.</p>
+  <div class="icon-row" id="icon-row"></div>
+</section>
+
+<script>
+// ---------- Sample data (invented, nothing comes from the PC) ----------
+const quiz = `
+<svg viewBox="0 0 600 340" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, sans-serif">
+  <rect width="600" height="340" fill="#f6f7f9"/>
+  <rect x="0" y="0" width="600" height="44" fill="#2f5aa8"/>
+  <text x="22" y="28" fill="#fff" font-size="16" font-weight="600">Computer Networks · Quiz 3</text>
+  <text x="22" y="82" fill="#222" font-size="17" font-weight="600">Question 4 of 10</text>
+  <text x="22" y="112" fill="#333" font-size="16">Which protocol guarantees that data arrives in order?</text>
+  <g font-size="16" fill="#333">
+    <rect x="22" y="135" width="556" height="38" rx="6" fill="#fff" stroke="#d5d8de"/><text x="40" y="160">A)  UDP</text>
+    <rect x="22" y="181" width="556" height="38" rx="6" fill="#fff" stroke="#d5d8de"/><text x="40" y="206">B)  TCP</text>
+    <rect x="22" y="227" width="556" height="38" rx="6" fill="#fff" stroke="#d5d8de"/><text x="40" y="252">C)  ICMP</text>
+    <rect x="22" y="273" width="556" height="38" rx="6" fill="#fff" stroke="#d5d8de"/><text x="40" y="298">D)  ARP</text>
+  </g>
+</svg>`;
+
+const code = `
+<svg viewBox="0 0 600 340" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, monospace" font-size="15">
+  <rect width="600" height="340" fill="#1e1e1e"/>
+  <rect width="600" height="34" fill="#2d2d2d"/>
+  <text x="16" y="22" fill="#ccc" font-family="Segoe UI" font-size="13">Main.java</text>
+  <text x="16" y="70" fill="#569cd6">public static int</text><text x="172" y="70" fill="#dcdcaa">sum</text><text x="204" y="70" fill="#ccc">(int[] a) {</text>
+  <text x="40" y="96" fill="#569cd6">int</text><text x="76" y="96" fill="#ccc">total = 0;</text>
+  <text x="40" y="122" fill="#c586c0">for</text><text x="76" y="122" fill="#ccc">(int i = 0; i &lt;= a.length; i++)</text>
+  <text x="64" y="148" fill="#ccc">total += a[i];</text>
+  <text x="40" y="174" fill="#c586c0">return</text><text x="104" y="174" fill="#ccc">total;</text>
+  <text x="16" y="200" fill="#ccc">}</text>
+  <rect x="0" y="248" width="600" height="92" fill="#181818"/>
+  <text x="16" y="276" fill="#f48771">Exception in thread "main"</text>
+  <text x="16" y="300" fill="#f48771">java.lang.ArrayIndexOutOfBoundsException:</text>
+  <text x="16" y="324" fill="#f48771">Index 3 out of bounds for length 3</text>
+</svg>`;
+
+const math = `
+<svg viewBox="0 0 600 340" xmlns="http://www.w3.org/2000/svg" font-family="Cambria, Georgia, serif">
+  <rect width="600" height="340" fill="#fffdf7"/>
+  <text x="30" y="60" fill="#333" font-size="18" font-family="Segoe UI">Exercise 2.7</text>
+  <text x="30" y="110" fill="#222" font-size="22">Solve for x:</text>
+  <text x="200" y="190" fill="#222" font-size="34">3x + 7 = 22</text>
+  <line x1="30" y1="250" x2="570" y2="250" stroke="#ddd"/>
+  <text x="30" y="290" fill="#888" font-size="15" font-family="Segoe UI">Show your work.</text>
+</svg>`;
+
+const shots = [
+  { id: 6, time: "14:32", image: quiz, taken: "Today at 14:32",
+    short: "B) TCP",
+    details: "TCP numbers every segment and the receiver puts them back in order, retransmitting anything that is lost. UDP, ICMP and ARP give no ordering guarantee.",
+    followUps: [
+      { q: "Why not UDP if it's faster?", a: "UDP is faster because it skips ordering and retransmission. The question asks which protocol <em>guarantees</em> order, and UDP doesn't, so it can't be the answer even though it's quicker." },
+      { q: "How does the receiver know the right order?", a: "Each TCP segment carries a sequence number that counts bytes from the start of the connection. The receiver keeps segments that arrive early in a buffer and passes data to the application only once the gap before them is filled." },
+      { q: "What happens if a segment is lost?", a: "The receiver keeps acknowledging the last byte it received in order. When the sender sees no acknowledgment before its timer runs out, or receives three duplicate acknowledgments, it sends the missing segment again." },
+      { q: "Is ICMP ever used for ordering?", a: "No. ICMP carries error and diagnostic messages, such as the replies used by <code>ping</code>. It has no sequence numbers for user data, so it can't put anything in order." }
+    ] },
+  { id: 5, time: "13:05", image: code, taken: "Today at 13:05",
+    short: "Change <code>i &lt;= a.length</code> to <code>i &lt; a.length</code>",
+    details: "Array indexes run from 0 to length − 1. With <code>&lt;=</code> the last iteration reads <code>a[3]</code> in an array of length 3, which throws the exception.",
+    followUps: [] },
+  { id: 4, time: "Yesterday", image: math, taken: "Yesterday at 21:47",
+    short: "x = 5",
+    details: "Subtract 7 from both sides to get 3x = 15, then divide by 3.",
+    followUps: [] },
+  { id: 3, time: "Yesterday", image: quiz, taken: "Yesterday at 19:10", short: "C", details: "", followUps: [] },
+  { id: 2, time: "Dec 12", image: code, taken: "Dec 12 at 16:22", short: "Missing semicolon on line 4", details: "", followUps: [] },
+  { id: 1, time: "Dec 12", image: math, taken: "Dec 12 at 10:03", short: "x = −2", details: "", followUps: [] },
+];
+
+// ---------- Icons: our own drawing ----------
+function iconSvg(variant, size) {
+  const v = {
+    white:  { corners: "#e8eaed", body: "#e8eaed", lens: "#131314", ring: "#e8eaed", bodyFill: "none" },
+    violet: { corners: "#a8c7fa", body: "#c58af9", lens: "#1b1b1f", ring: "#c58af9", bodyFill: "url(#g)" },
+    teal:   { corners: "#7fd8c7", body: "#7fd8c7", lens: "#10302b", ring: "#7fd8c7", bodyFill: "#7fd8c7" },
+    amber:  { corners: "#f9c56b", body: "#f9a13a", lens: "#2a1a05", ring: "#f9a13a", bodyFill: "#f9a13a" },
+  }[variant];
+  const outline = v.bodyFill === "none";
+  if (size <= 20) {
+    // At tray size, thin details disappear, so use thicker corners and a solid camera.
+    return `
+  <svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="gs" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ab4f8"/><stop offset="1" stop-color="#c58af9"/></linearGradient></defs>
+    <path d="M5 20V5h15M44 5h15v15M59 44v15H44M20 59H5V44" fill="none" stroke="${v.corners}"
+      stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M15 26a4 4 0 0 1 4-4h5l3-5h10l3 5h5a4 4 0 0 1 4 4v16a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4z"
+      fill="${outline ? v.body : (variant === "violet" ? "url(#gs)" : v.bodyFill)}"/>
+    <circle cx="32" cy="34" r="6" fill="#131314"/>
+  </svg>`;
+  }
+  return `
+  <svg width="${size}" height="${size}" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ab4f8"/><stop offset="1" stop-color="#c58af9"/></linearGradient></defs>
+    <g fill="none" stroke="${v.corners}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 18V8a2 2 0 0 1 2-2h10M46 6h10a2 2 0 0 1 2 2v10M58 46v10a2 2 0 0 1-2 2H46M18 58H8a2 2 0 0 1-2-2V46"/>
+    </g>
+    <path d="M18 26a3 3 0 0 1 3-3h5l3-4h6l3 4h5a3 3 0 0 1 3 3v15a3 3 0 0 1-3 3H21a3 3 0 0 1-3-3z"
+      fill="${outline ? "none" : v.bodyFill}" stroke="${v.body}" stroke-width="${outline ? 3.5 : 2}" stroke-linejoin="round"/>
+    <circle cx="32" cy="33" r="6.5" fill="${outline ? "none" : v.lens}" stroke="${outline ? v.ring : v.lens}" stroke-width="${outline ? 3.5 : 2.5}"/>
+  </svg>`;
+}
+const iconChoices = [
+  { key: "violet", name: "Gradient", desc: "Blue to violet, matching the chat gradient" },
+  { key: "white", name: "White outline", desc: "Plain and quiet, like the sidebar text" },
+  { key: "teal", name: "Teal", desc: "Stands out in the tray without being loud" },
+  { key: "amber", name: "Amber", desc: "Warm and easy to spot" },
+];
+
+// ---------- State ----------
+const state = { view: "chat", preview: "a", gradient: "", selected: 6, icon: "violet" };
+const hash = location.hash.slice(1).split(",");
+for (const part of hash) {
+  if (["chat", "empty", "settings"].includes(part)) state.view = part;
+  if (part === "b") state.preview = "b";
+  if (["soft", "strong", "none"].includes(part)) state.gradient = part;
+  if (part === "dialog") state.dialog = true;
+  if (part === "viewer") state.viewer = true;
+  if (part.startsWith("icon-")) state.icon = part.slice(5);
+  if (part === "clean") document.documentElement.classList.add("clean");
+}
+
+const $ = (id) => document.getElementById(id);
+const trash = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>`;
+const check = `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>`;
+const chevron = `<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3.5l3 3 3-3"/></svg>`;
+
+function renderList() {
+  const empty = state.view === "empty";
+  $("list").innerHTML = empty ? "" : `<div class="section">Today</div>` + shots.map((s, i) =>
+    (i === 2 ? `<div class="section">Earlier</div>` : "") + `
+    <div class="item ${s.id === state.selected && state.view === "chat" ? "selected" : ""}" data-id="${s.id}">
+      <span class="name">screenshot-${s.id}</span>
+      <span class="time">${s.time.includes(":") ? s.time : ""}</span>
+      <button class="delete" title="Delete" data-delete="${s.id}">${trash}</button>
+    </div>`).join("");
+}
+
+function renderChat() {
+  const s = shots.find((x) => x.id === state.selected);
+  const head = `
+    <div class="chat-head">
+      <span class="title">screenshot-${s.id}</span><span class="meta">${s.taken}</span>
+      ${state.preview === "b" ? `<button class="open" id="open">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-9 8"/></svg>
+        Open screenshot</button>` : ""}
+    </div>`;
+  const picture = state.preview === "a"
+    ? `<div class="thumb" id="open">${s.image}</div><div class="thumb-note">Click to enlarge</div>` : "";
+  const follow = s.followUps.map((f) => `
+    <div class="user">${f.q}</div>
+    <div class="assistant">${f.a}<div class="model">gemini-3.8-flash · Medium</div></div>`).join("");
+  return head + `
+    <div class="messages"><div class="column">
+      ${picture}
+      <div class="answer-label">Answer</div>
+      <div class="short">${s.short}</div>
+      ${s.details ? `<div class="details">${s.details}</div>` : ""}
+      <div class="status">${check} Sent to your phone · gemini-3.8-flash</div>
+      ${follow}
+    </div></div>
+    <div class="composer-wrap"><div class="column">
+      <div class="composer">
+        <div class="input">Ask about this screenshot…</div>
+        <div class="row">
+          <button class="pick">gemini-3.8-flash ${chevron}</button>
+          <button class="pick">Effort: Medium ${chevron}</button>
+          <button class="send" title="Send"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </div>
+      </div>
+      <div class="hint">The model and effort apply only to this chat. The default for new screenshots is in Settings.</div>
+    </div></div>`;
+}
+
+function renderEmpty() {
+  return `<div class="empty"><div>
+    ${iconSvg(state.icon, 72)}
+    <h2>No screenshots yet</h2>
+    <p>Press <kbd>your hotkey</kbd> anywhere and drag over a question.</p>
+    <p>The answer appears here and on your phone.</p>
+  </div></div>`;
+}
+
+function renderSettings() {
+  return `<div class="settings-page">
+    <nav class="settings-nav"><h2>Settings</h2>
+      <div class="on">General</div><div>AI</div><div>Notifications</div><div>Storage</div><div>Advanced</div>
+    </nav>
+    <div class="settings-body">
+      <h3>General</h3><div class="sub">How Screener starts and runs.</div>
+      <div class="setting"><div class="label">Start hidden in the tray<small>Don't open this window when Screener starts.</small></div><div class="toggle on"></div></div>
+      <div class="setting"><div class="label">Capture hotkey <span class="later">Milestone 3</span><small>The keys that start a screenshot.</small></div><button class="btn">Not set</button></div>
+      <div class="setting"><div class="label">Start with Windows <span class="later">Milestone 13</span><small>Run Screener when you sign in.</small></div><div class="toggle"></div></div>
+      <h3 style="margin-top:28px">Storage</h3><div class="sub">Where your screenshots and logs are kept.</div>
+      <div class="setting"><div class="label">Data folder<small>%LOCALAPPDATA%\\Screener</small></div><button class="btn">Open folder</button></div>
+      <h3 style="margin-top:28px">Advanced</h3><div class="sub">For finding problems.</div>
+      <div class="setting"><div class="label">Detailed logging<small>Writes more information to the log file. Never screenshots, answers or keys.</small></div><div class="toggle"></div></div>
+      <div class="setting"><div class="label">Log files</div><button class="btn">Open log folder</button></div>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const main = $("main");
+  main.className = "main gradient " + state.gradient;
+  main.innerHTML = state.view === "chat" ? renderChat() : state.view === "empty" ? renderEmpty() : renderSettings();
+  renderList();
+  $("settings-button").classList.toggle("on", state.view === "settings");
+  document.querySelector(".app-icon").innerHTML = iconSvg(state.icon, 16);
+  $("icon-row").innerHTML = iconChoices.map((c) => `
+    <div class="icon-card ${c.key === state.icon ? "on" : ""}" data-icon="${c.key}">
+      <div class="sizes">${iconSvg(c.key, 64)}${iconSvg(c.key, 32)}${iconSvg(c.key, 16)}</div>
+      <div class="taskbar">${iconSvg(c.key, 16)} Screener</div>
+      <div class="name">${c.name}</div><div class="desc">${c.desc}</div>
+    </div>`).join("");
+  for (const b of document.querySelectorAll(".controls button")) {
+    const on = (b.dataset.view && b.dataset.view === state.view) ||
+      (b.dataset.preview && b.dataset.preview === state.preview) ||
+      (b.dataset.gradient !== undefined && b.dataset.gradient === state.gradient);
+    b.classList.toggle("on", Boolean(on));
+  }
+  const open = $("open");
+  if (open) open.onclick = () => { state.viewer = true; showViewer(); };
+  showViewer();
+  if (state.dialog) $("confirm").classList.add("show");
+}
+
+function showViewer() {
+  const s = shots.find((x) => x.id === state.selected);
+  $("viewer").classList.toggle("show", Boolean(state.viewer) && state.view === "chat");
+  $("viewer-image").innerHTML = s.image;
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-view],[data-preview],[data-gradient],[data-delete],[data-id],[data-icon],#settings-button,#cancel,#cancel2,#viewer");
+  if (!t) return;
+  if (t.id === "viewer") { state.viewer = false; showViewer(); return; }
+  if (t.id === "cancel" || t.id === "cancel2") { state.dialog = false; $("confirm").classList.remove("show"); return; }
+  if (t.dataset.delete) {
+    e.stopPropagation();
+    $("confirm-title").textContent = `Delete screenshot-${t.dataset.delete}?`;
+    $("confirm").classList.add("show");
+    return;
+  }
+  if (t.id === "settings-button") state.view = state.view === "settings" ? "chat" : "settings";
+  if (t.dataset.view) state.view = t.dataset.view;
+  if (t.dataset.preview) state.preview = t.dataset.preview;
+  if (t.dataset.gradient !== undefined) state.gradient = t.dataset.gradient;
+  if (t.dataset.id) { state.selected = Number(t.dataset.id); state.view = "chat"; }
+  if (t.dataset.icon) state.icon = t.dataset.icon;
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
