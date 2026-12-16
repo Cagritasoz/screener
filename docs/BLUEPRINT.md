@@ -22,7 +22,7 @@ answer about it as a notification on your phone.
 
 **In scope**
 
-- A Windows desktop application that runs in the system tray.
+- A Windows desktop application with a dark interface that runs in the system tray.
 - Its own screenshot capture, started by a global hotkey.
 - Interchangeable AI providers, starting with Google Gemini and then Ollama.
 - Phone notifications through ntfy.
@@ -178,7 +178,53 @@ signal or a restart never loses work.
 
 ---
 
-## 7. Screenshot capture
+## 7. User interface
+
+The approved design is in [design/](design/): an interactive mockup and a picture of each view. Its content is
+invented. The Qt version follows it closely, but fonts and edges may differ slightly.
+
+![Main window](design/chat.png)
+
+**Main window**
+
+- **Sidebar:** a search field and every screenshot, newest first, grouped by day. Screenshots are named
+  `screenshot-1`, `screenshot-2` and so on. Numbers are never reused, so deleting one does not rename others.
+- **Deleting:** a delete button appears when pointing at a screenshot. After confirmation it removes the
+  screenshot and its conversation.
+- **Bottom of the sidebar:** a Settings button with a gear icon, and how many requests were sent today.
+  Screener counts these itself, because providers offer no reliable way to ask how much free quota is left.
+- **Conversation:** a small picture of the screenshot, which opens full size when clicked. Below it are the
+  short answer in large text, the explanation, whether it reached the phone, and any follow-up questions.
+- **Message box:** follow-up questions, with menus for the model and effort below it. They apply only to the
+  open conversation. The default for new screenshots is set in Settings. The effort menu is hidden if the
+  model has no effort levels.
+- **Before the first screenshot**, the window explains how to take one.
+- **Settings** replace the conversation, with pages for General, AI, Notifications, Storage and Advanced. Each
+  setting appears in the milestone that makes it work.
+
+**Look**
+
+- Dark only. There is no light theme.
+- Segoe UI, the Windows font, with plain white text in the sidebar.
+- Behind the conversation, a soft gradient of blue, violet and a little rose on the dark background, inspired
+  by Gemini. It is painted in code, because Qt style sheets cannot draw it.
+- Thin, dark scrollbars without a light background.
+- Only effects Qt can draw: flat colors, borders, rounded corners, gradients and hover colors. No shadows,
+  blur or animations.
+- Built with Qt's Fusion style, a dark palette and the style sheet `ui/theme.qss`, applied in that order by
+  `ui/theme.py`. The default Windows 11 style is not used, because it ignores some style sheet colors.
+
+**Window and tray**
+
+- The normal Windows title bar in dark mode, with minimize, maximize and close.
+- Close hides Screener in the tray. Quitting is done from the tray menu.
+- The icon is four selection corners around a camera, with a blue to violet gradient. Small sizes, such as
+  the tray, use a simpler version with thicker lines.
+- Screener sets its own Windows app ID, so the taskbar shows its icon even when it runs as `python.exe`.
+
+---
+
+## 8. Screenshot capture
 
 Screener takes the screenshot itself. It does not use the Snipping Tool, the clipboard or a watched
 folder (ADR-003).
@@ -227,7 +273,7 @@ the same combination, which is how Turkish keyboards type characters such as `@`
 
 ---
 
-## 8. Job lifecycle
+## 9. Job lifecycle
 
 ```mermaid
 stateDiagram-v2
@@ -258,7 +304,7 @@ request is sent again. This costs one extra request but never loses a job.
 
 ---
 
-## 9. Data model and persistence
+## 10. Data model and persistence
 
 ```mermaid
 erDiagram
@@ -290,7 +336,7 @@ Screenshots are kept until deleted unless the user sets a retention period.
 
 ---
 
-## 10. AI provider abstraction
+## 11. AI provider abstraction
 
 The pipeline only knows this interface (ADR-009). Names may change slightly during implementation.
 
@@ -338,7 +384,7 @@ its own differences, and reports a missing value as unknown instead of guessing.
 
 ---
 
-## 11. Streaming, answers and notifications
+## 12. Streaming, answers and notifications
 
 **First answer.** One request returns two parts, separated by a marker line (ADR-013):
 
@@ -393,7 +439,7 @@ notification is sent twice. A rare duplicate is preferred over a missing answer 
 
 ---
 
-## 12. Errors, retries and recovery
+## 13. Errors, retries and recovery
 
 Adapters translate every provider error into one of these categories:
 
@@ -416,7 +462,7 @@ Adapters translate every provider error into one of these categories:
 
 ---
 
-## 13. Security and privacy
+## 14. Security and privacy
 
 ### What leaves the PC
 
@@ -451,7 +497,7 @@ Nothing else is sent. Screener has no analytics or telemetry.
 
 ---
 
-## 14. Testing strategy
+## 15. Testing strategy
 
 | Level | Covers | Runs in CI |
 |---|---|---|
@@ -470,7 +516,7 @@ Nothing else is sent. Screener has no analytics or telemetry.
 
 ---
 
-## 15. Git workflow, CI and releases
+## 16. Git workflow, CI and releases
 
 - All changes reach `main` through a squash-merged pull request (ADR-012).
 - Branch names start with `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `ci/` or `chore/`.
@@ -481,7 +527,7 @@ Nothing else is sent. Screener has no analytics or telemetry.
 
 ---
 
-## 16. Roadmap and acceptance criteria
+## 17. Roadmap and acceptance criteria
 
 A milestone is complete only when its criteria are met, CI passes and these documents are up to date.
 The order differs from the original plan where noted.
@@ -494,7 +540,7 @@ The order differs from the original plan where noted.
 | **3** | **Screenshot capture** | The hotkey opens the overlay, and only the selected region is produced. Esc cancels. It is correct on two monitors with different scaling. A hotkey conflict shows a clear message |
 | **4** | **Persistence** (was 5) | Migrations create the schema in an empty folder and upgrade an existing database. Invalid state transitions are rejected. No database call runs on the UI thread |
 | **5** | **Image intake** (was 4) | Every completed selection produces one file and one `QUEUED` job. A simulated crash at any step leaves no damaged file and loses no saved screenshot |
-| **6** | **Job processing** | With a fake provider, 20 rapid jobs all finish within the concurrency limit. Jobs resume after a forced stop. Each error category behaves as in section 12 |
+| **6** | **Job processing** | With a fake provider, 20 rapid jobs all finish within the concurrency limit. Jobs resume after a forced stop. Each error category behaves as in section 13 |
 | **7** | **Provider abstraction and Gemini** (combines 7 and 8) | First-run setup stores and tests a key. A real screenshot gets an answer from the free tier. The key appears in no file or log. The contract tests pass |
 | **8** | **Ollama** (was 13) | A local model answers with the internet disconnected. A missing Ollama installation or model gives a helpful message. The pipeline and settings window needed no provider-specific changes |
 | **9** | **Answer formatting** | On at least 30 sample questions with known answers, answer-first and explanation-first prompts are compared, and the more accurate one is used. Short answers are concise. An unreadable image produces an honest "cannot tell". A missing marker loses no text |
@@ -503,13 +549,13 @@ The order differs from the original plan where noted.
 | **12** | **Reliability and quality** | The recovery tests cover every state. Section 3 targets are measured. A security review is complete. Retention works |
 | **13** | **Windows packaging** (was 14) | The executable runs on a Windows PC without Python. Starting with Windows is optional |
 | **14** | **Releases** (was 15) | Pushing a version tag creates a GitHub Release with the executable, notes and instructions |
-| **Later** | **OpenAI and Claude** | Each passes the contract tests by following the four steps in section 10 |
+| **Later** | **OpenAI and Claude** | Each passes the contract tests by following the four steps in section 11 |
 
 Screener becomes useful day to day after Milestone 10.
 
 ---
 
-## 17. Risks and open questions
+## 18. Risks and open questions
 
 | Risk or question | Plan | Milestone |
 |---|---|---|

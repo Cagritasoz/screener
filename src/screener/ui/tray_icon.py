@@ -1,6 +1,6 @@
 """The icon in the Windows notification area."""
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
@@ -11,8 +11,8 @@ class TrayIcon(QSystemTrayIcon):
     open_requested = Signal()
     quit_requested = Signal()
 
-    def __init__(self, icon: QIcon) -> None:
-        super().__init__(icon)
+    def __init__(self, icon: QIcon, parent: QObject | None = None) -> None:
+        super().__init__(icon, parent)
         self.setToolTip("Screener")
 
         self.menu = QMenu()

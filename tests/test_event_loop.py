@@ -10,6 +10,7 @@ from qasync import QEventLoop
 from screener.infrastructure.single_instance import SingleInstance
 from screener.main import run
 from screener.ui.main_window import MainWindow
+from screener.ui.tray_icon import TrayIcon
 
 
 def test_qt_stays_responsive_during_slow_work(qt_app: QApplication) -> None:
@@ -48,7 +49,9 @@ def test_app_keeps_running_until_quit(qt_app: QApplication) -> None:
         instance.show_requested.emit()
         assert window.isVisible()
 
-        window.quit_button.click()
+        tray_icon = qt_app.findChild(TrayIcon)
+        assert tray_icon is not None
+        tray_icon.quit_action.trigger()
         await asyncio.wait_for(app_task, timeout=5)
 
     asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
