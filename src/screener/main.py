@@ -20,6 +20,7 @@ from screener.infrastructure.single_instance import (
     StartResult,
 )
 from screener.ui.main_window import MainWindow
+from screener.ui.theme import apply_theme
 from screener.ui.tray_icon import TrayIcon
 
 ICON_PATH = Path(__file__).parent / "ui" / "icons" / "screener.svg"
@@ -57,6 +58,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Screener")
     app.setQuitOnLastWindowClosed(False)
+    apply_theme(app)
 
     log_file = configure_logging(data_dir() / "logs")
 

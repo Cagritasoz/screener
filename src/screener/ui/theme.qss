@@ -1,0 +1,81 @@
+/* Screener's dark theme. Colors match docs/design/mockup.html. */
+
+QMainWindow,
+QDialog {
+    background: #131314;
+}
+
+QToolTip {
+    background: #202022;
+    color: #ececec;
+    border: 1px solid #3a3a3d;
+    padding: 4px 8px;
+}
+
+/* The tray menu */
+QMenu {
+    background: #202022;
+    border: 1px solid #3a3a3d;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+QMenu::item {
+    padding: 6px 24px 6px 12px;
+    border-radius: 6px;
+}
+
+QMenu::item:selected {
+    background: #2b2b2e;
+}
+
+QMenu::separator {
+    height: 1px;
+    background: #3a3a3d;
+    margin: 4px 8px;
+}
+
+/* Thin scrollbars: no track, only a rounded gray handle. */
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0;
+}
+
+QScrollBar::handle:vertical,
+QScrollBar::handle:horizontal {
+    background: #3a3a3e;
+    border-radius: 3px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    min-height: 32px;
+}
+
+QScrollBar::handle:horizontal {
+    min-width: 32px;
+}
+
+QScrollBar::handle:vertical:hover,
+QScrollBar::handle:horizontal:hover {
+    background: #55555a;
+}
+
+/* Hide the arrow buttons and the area around the handle. */
+QScrollBar::add-line,
+QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+
+QScrollBar::add-page,
+QScrollBar::sub-page {
+    background: none;
+}
