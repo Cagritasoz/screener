@@ -6,12 +6,11 @@ import logging
 import platform
 import sys
 from importlib.metadata import version
-from pathlib import Path
 
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 from qasync import QEventLoop
 
+from screener.infrastructure.app_id import set_app_id
 from screener.infrastructure.log_setup import allow_rotation, configure_logging
 from screener.infrastructure.paths import data_dir
 from screener.infrastructure.single_instance import (
@@ -19,11 +18,10 @@ from screener.infrastructure.single_instance import (
     SingleInstanceError,
     StartResult,
 )
+from screener.ui.icons import app_icon
 from screener.ui.main_window import MainWindow
 from screener.ui.theme import apply_theme
 from screener.ui.tray_icon import TrayIcon
-
-ICON_PATH = Path(__file__).parent / "ui" / "icons" / "screener.svg"
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +30,7 @@ async def run(app: QApplication, instance: SingleInstance) -> None:
     """Show the window and tray icon, and wait until the user quits."""
     quit_event = asyncio.Event()
 
-    icon = QIcon(str(ICON_PATH))
+    icon = app_icon()
     app.setWindowIcon(icon)
 
     window = MainWindow()
@@ -55,6 +53,7 @@ async def run(app: QApplication, instance: SingleInstance) -> None:
 
 def main() -> int:
     """Run Screener until the user quits, or show the copy that is already running."""
+    set_app_id()
     app = QApplication(sys.argv)
     app.setApplicationName("Screener")
     app.setQuitOnLastWindowClosed(False)

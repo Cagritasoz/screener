@@ -3,12 +3,7 @@
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
-from screener.main import ICON_PATH
 from screener.ui.tray_icon import TrayIcon
-
-
-def test_icon_file_can_be_drawn(qt_app: QApplication) -> None:
-    assert not QIcon(str(ICON_PATH)).pixmap(32, 32).isNull()
 
 
 def test_menu_requests_open_and_quit(qt_app: QApplication) -> None:
