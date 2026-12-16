@@ -34,9 +34,9 @@ async def run(app: QApplication, instance: SingleInstance) -> None:
     app.setWindowIcon(icon)
 
     window = MainWindow()
-    window.quit_requested.connect(quit_event.set)
 
-    tray_icon = TrayIcon(icon)
+    # With the app as its parent, tests can find the tray icon with app.findChild.
+    tray_icon = TrayIcon(icon, app)
     tray_icon.open_requested.connect(window.show_in_front)
     tray_icon.quit_requested.connect(quit_event.set)
 
@@ -48,6 +48,7 @@ async def run(app: QApplication, instance: SingleInstance) -> None:
     await quit_event.wait()
 
     tray_icon.hide()
+    tray_icon.deleteLater()
     window.hide()
 
 

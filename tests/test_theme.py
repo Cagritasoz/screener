@@ -26,10 +26,11 @@ def test_theme_is_dark(qt_app: QApplication) -> None:
 def test_window_background_is_dark(qt_app: QApplication) -> None:
     apply_theme(qt_app)
     window = MainWindow()
+    image = window.grab().toImage()
 
-    corner = window.grab().toImage().pixelColor(2, 2)
-
-    assert corner == BACKGROUND
+    # The top right corner is in the content area, the top left one in the sidebar.
+    assert image.pixelColor(image.width() - 3, 2) == BACKGROUND
+    assert image.pixelColor(2, 2).lightness() < 40
 
 
 def test_text_is_lighter_than_the_background() -> None:

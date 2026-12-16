@@ -5,6 +5,20 @@ QDialog {
     background: #131314;
 }
 
+#sidebar {
+    background: #171717;
+    border-right: 1px solid #2c2c2e;
+}
+
+#emptyTitle {
+    font-size: 16pt;
+    font-weight: 600;
+}
+
+#emptyText {
+    color: #9a9a9f;
+}
+
 QToolTip {
     background: #202022;
     color: #ececec;
