@@ -1,9 +1,10 @@
 """Tests for the main window."""
 
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QPushButton
 
-from screener.ui.empty_state import EmptyState
 from screener.ui.main_window import SIDEBAR_WIDTH, MainWindow
 
 
@@ -13,8 +14,8 @@ def test_window_starts_with_sidebar_and_empty_state(qt_app: QApplication) -> Non
 
     assert window.windowTitle() == "Screener"
     assert window.sidebar.width() == SIDEBAR_WIDTH
-    assert isinstance(window.content, EmptyState)
-    assert window.content.title.text() == "No screenshots yet"
+    assert window.pages.currentWidget() is window.empty_state
+    assert window.empty_state.title.text() == "No screenshots yet"
     assert window.content_area.x() == SIDEBAR_WIDTH
 
 
@@ -22,7 +23,29 @@ def test_window_has_no_quit_button(qt_app: QApplication) -> None:
     # Quitting happens from the tray, and closing the window only hides it.
     window = MainWindow()
 
-    assert window.findChildren(QPushButton) == []
+    assert all("Quit" not in button.text() for button in window.findChildren(QPushButton))
+
+
+def test_settings_button_opens_and_closes_the_settings(qt_app: QApplication) -> None:
+    window = MainWindow()
+    window.show()
+
+    QTest.mouseClick(window.settings_button, Qt.MouseButton.LeftButton)
+    assert window.settings_button.isChecked()
+    assert window.pages.currentWidget() is window.settings_page
+
+    QTest.mouseClick(window.settings_button, Qt.MouseButton.LeftButton)
+    assert not window.settings_button.isChecked()
+    assert window.pages.currentWidget() is window.empty_state
+
+
+def test_settings_button_is_at_the_bottom_of_the_sidebar(qt_app: QApplication) -> None:
+    window = MainWindow()
+    window.show()
+
+    button = window.settings_button
+    bottom = button.mapTo(window.sidebar, button.rect().bottomLeft()).y()
+    assert window.sidebar.height() - bottom < 20
 
 
 def test_show_in_front_restores_hidden_and_minimized_window(qt_app: QApplication) -> None:

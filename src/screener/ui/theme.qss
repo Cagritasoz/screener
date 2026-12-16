@@ -10,6 +10,22 @@ QDialog {
     border-right: 1px solid #2c2c2e;
 }
 
+#sidebarFooter {
+    border-top: 1px solid #2c2c2e;
+}
+
+#settingsButton {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 8px;
+}
+
+#settingsButton:hover,
+#settingsButton:checked {
+    background: #232323;
+}
+
 /* Sizes match the mockup: 22 px and 14 px at 100% display scaling. */
 #emptyTitle {
     font-size: 16.5pt;
@@ -19,6 +35,65 @@ QDialog {
 #emptyText {
     color: #9a9a9f;
     font-size: 10.5pt;
+}
+
+/* Settings */
+
+/* Qt ignores the border-right and border-bottom shorthands on these frames, so the borders are
+   written out in full. */
+#settingsNavPanel {
+    border-style: solid;
+    border-color: #2c2c2e;
+    border-width: 0 1px 0 0;
+}
+
+#settingsHeading {
+    font-size: 13.5pt;
+    font-weight: 600;
+    margin: 0 10px 10px 10px;
+}
+
+#settingsNav {
+    background: transparent;
+    border: none;
+    outline: 0;
+    /* Windows gives lists a smaller font than other widgets. */
+    font-size: 10pt;
+}
+
+#settingsNav::item {
+    color: #9a9a9f;
+    padding: 7px 10px;
+    border-radius: 8px;
+}
+
+#settingsNav::item:hover {
+    background: #1f1f21;
+}
+
+#settingsNav::item:selected {
+    background: #26272a;
+    color: #ececec;
+}
+
+#settingsTitle {
+    font-size: 12pt;
+    font-weight: 600;
+}
+
+#settingsSubtitle,
+#settingDescription {
+    color: #9a9a9f;
+}
+
+#settingDescription {
+    font-size: 9pt;
+}
+
+#settingRow {
+    border-style: solid;
+    border-color: #2c2c2e;
+    border-width: 0 0 1px 0;
 }
 
 QToolTip {

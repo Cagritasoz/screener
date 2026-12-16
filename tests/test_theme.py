@@ -1,9 +1,10 @@
 """Tests for the dark theme."""
 
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFrame
 
 from screener.ui.main_window import MainWindow
+from screener.ui.settings_page import SettingsPage
 from screener.ui.theme import BACKGROUND, STYLE_SHEET_PATH, apply_theme, dark_palette
 
 
@@ -41,3 +42,19 @@ def test_text_is_lighter_than_the_background() -> None:
     background = palette.color(QPalette.ColorRole.Window)
     assert text.lightness() - background.lightness() > 150
     assert palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text) != QColor(text)
+
+
+def test_settings_have_dividing_lines(qt_app: QApplication) -> None:
+    apply_theme(qt_app)
+    page = SettingsPage()
+
+    # A style sheet border becomes part of the frame's margins. Qt ignores some border shorthands,
+    # which would leave these at 0.
+    nav_panel = page.findChild(QFrame, "settingsNavPanel")
+    row = page.findChild(QFrame, "settingRow")
+    assert nav_panel is not None
+    assert row is not None
+    nav_panel.ensurePolished()
+    row.ensurePolished()
+    assert nav_panel.contentsMargins().right() == 1
+    assert row.contentsMargins().bottom() == 1

@@ -209,8 +209,9 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
 - Behind the conversation, a soft gradient of blue, violet and a little rose on the dark background, inspired
   by Gemini. It is painted in code, because Qt style sheets cannot draw it.
 - Thin, dark scrollbars without a light background.
-- Only effects Qt can draw: flat colors, borders, rounded corners, gradients and hover colors. No shadows,
-  blur or animations.
+- Only effects Qt can draw: flat colors, borders, rounded corners, gradients and hover colors. No shadows
+  or blur. The only animation is the on/off switch, whose knob slides in 150 ms like the switches in
+  Windows.
 - Built with Qt's Fusion style, a dark palette and the style sheet `ui/theme.qss`, applied in that order by
   `ui/theme.py`. The default Windows 11 style is not used, because it ignores some style sheet colors.
 

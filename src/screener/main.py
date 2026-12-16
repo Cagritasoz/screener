@@ -48,6 +48,11 @@ async def run(app: QApplication, instance: SingleInstance, store: SettingsStore)
 
     window.closed.connect(save_geometry)
 
+    window.settings_page.show_settings(store.settings)
+    window.settings_page.start_hidden_changed.connect(
+        lambda hidden: store.update(start_hidden=hidden)
+    )
+
     # With the app as its parent, tests can find the tray icon with app.findChild.
     tray_icon = TrayIcon(icon, app)
     tray_icon.open_requested.connect(window.show_in_front)

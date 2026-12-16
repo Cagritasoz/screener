@@ -115,3 +115,21 @@ def test_window_size_and_position_survive_a_restart(qt_app: QApplication, tmp_pa
     asyncio.run(first_start(), loop_factory=lambda: QEventLoop(qt_app))
     assert SettingsStore(path).settings.window_geometry is not None
     asyncio.run(second_start(), loop_factory=lambda: QEventLoop(qt_app))
+
+
+def test_changing_a_setting_saves_it(qt_app: QApplication, tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+
+    async def scenario() -> None:
+        app_task = asyncio.create_task(run(qt_app, SingleInstance("unused"), SettingsStore(path)))
+        await asyncio.sleep(0.1)
+        window = visible_window(qt_app)
+
+        window.settings_button.click()
+        window.settings_page.start_hidden.click()
+
+        quit_from_tray(qt_app)
+        await asyncio.wait_for(app_task, timeout=5)
+
+    asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
+    assert SettingsStore(path).settings.start_hidden is True
