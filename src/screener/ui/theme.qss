@@ -10,10 +10,26 @@ QDialog {
     border-right: 1px solid #2c2c2e;
 }
 
+QPushButton {
+    background: #232325;
+    border: 1px solid #3a3a3d;
+    border-radius: 8px;
+    padding: 6px 14px;
+}
+
+QPushButton:hover {
+    background: #2c2c2f;
+}
+
+QPushButton:pressed {
+    background: #333336;
+}
+
 #sidebarFooter {
     border-top: 1px solid #2c2c2e;
 }
 
+/* An #id rule is more specific than the QPushButton rules above, so this button stays flat. */
 #settingsButton {
     background: transparent;
     border: none;

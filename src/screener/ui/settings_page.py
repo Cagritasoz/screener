@@ -1,11 +1,14 @@
 """The settings, shown in place of the conversation while they are open."""
 
-from PySide6.QtCore import Signal
+from pathlib import Path
+
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -17,6 +20,9 @@ from screener.ui.toggle_switch import ToggleSwitch
 NAV_WIDTH = 190
 ROWS_MAX_WIDTH = 640
 
+# An invisible character where a line may break. Qt only wraps text at spaces otherwise.
+ZERO_WIDTH_SPACE = "\u200b"
+
 
 class SettingsPage(QWidget):
     """A list of pages on the left, and the settings of the selected page on the right.
@@ -25,12 +31,24 @@ class SettingsPage(QWidget):
     """
 
     start_hidden_changed = Signal(bool)
+    detailed_logging_changed = Signal(bool)
+    open_data_folder_requested = Signal()
+    open_log_folder_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
-        self.start_hidden = ToggleSwitch()
         # A signal can be connected to another signal, which passes the value on.
+        self.start_hidden = ToggleSwitch()
         self.start_hidden.toggled.connect(self.start_hidden_changed)
+        self.detailed_logging = ToggleSwitch()
+        self.detailed_logging.toggled.connect(self.detailed_logging_changed)
+
+        self.open_data_folder = button("Open folder")
+        self.open_data_folder.clicked.connect(self.open_data_folder_requested)
+        self.open_log_folder = button("Open log folder")
+        self.open_log_folder.clicked.connect(self.open_log_folder_requested)
+
+        self.data_folder = QLabel()
 
         heading = QLabel("Settings")
         heading.setObjectName("settingsHeading")
@@ -51,9 +69,26 @@ class SettingsPage(QWidget):
             [
                 setting_row(
                     "Start hidden in the tray",
-                    "Don't open this window when Screener starts.",
                     self.start_hidden,
+                    "Don't open this window when Screener starts.",
                 )
+            ],
+        )
+        self._add_page(
+            "Storage",
+            "Where your screenshots and logs are kept.",
+            [setting_row("Data folder", self.open_data_folder, self.data_folder)],
+        )
+        self._add_page(
+            "Advanced",
+            "For finding problems.",
+            [
+                setting_row(
+                    "Detailed logging",
+                    self.detailed_logging,
+                    "Writes more information to the log file. Never screenshots, answers or keys.",
+                ),
+                setting_row("Log files", self.open_log_folder),
             ],
         )
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
@@ -68,12 +103,21 @@ class SettingsPage(QWidget):
     def show_settings(self, settings: Settings) -> None:
         """Set every control to the value in the settings."""
         self.start_hidden.setChecked(settings.start_hidden)
+        self.detailed_logging.setChecked(settings.detailed_logging)
+
+    def show_data_folder(self, path: Path) -> None:
+        """Show where Screener keeps its files."""
+        # A path has almost no spaces, so let it wrap after each folder name in a narrow window.
+        # This makes copied text contain invisible characters, so the tooltip shows the plain path.
+        self.data_folder.setText(str(path).replace("\\", "\\" + ZERO_WIDTH_SPACE))
+        self.data_folder.setToolTip(str(path))
 
     def _add_page(self, title: str, subtitle: str, rows: list[QFrame]) -> None:
         title_label = QLabel(title)
         title_label.setObjectName("settingsTitle")
         subtitle_label = QLabel(subtitle)
         subtitle_label.setObjectName("settingsSubtitle")
+        subtitle_label.setWordWrap(True)
 
         content = QWidget()
         content.setMaximumWidth(ROWS_MAX_WIDTH)
@@ -99,18 +143,34 @@ class SettingsPage(QWidget):
         self.nav.addItem(title)
 
 
-def setting_row(title: str, description: str, control: QWidget) -> QFrame:
-    """Return one setting: its name and description on the left, its control on the right."""
-    title_label = QLabel(title)
-    description_label = QLabel(description)
-    description_label.setObjectName("settingDescription")
-    # Screen readers announce the control by the setting's name.
-    control.setAccessibleName(title)
+def button(text: str) -> QPushButton:
+    """Return a button for an action in the settings, such as opening a folder."""
+    result = QPushButton(text)
+    result.setCursor(Qt.CursorShape.PointingHandCursor)
+    return result
 
+
+def setting_row(title: str, control: QWidget, description: str | QLabel | None = None) -> QFrame:
+    """Return one setting: its name and description on the left, its control on the right.
+
+    The description can be a label, so the page can change its text later.
+    """
+    # Screen readers announce a switch by the setting's name. Buttons keep their own text.
+    if not isinstance(control, QPushButton):
+        control.setAccessibleName(title)
+
+    # Long text continues on the next line instead of being cut off, in a narrow window or with
+    # a larger text size in Windows.
+    title_label = QLabel(title)
+    title_label.setWordWrap(True)
     text = QVBoxLayout()
     text.setSpacing(2)
     text.addWidget(title_label)
-    text.addWidget(description_label)
+    if description is not None:
+        label = QLabel(description) if isinstance(description, str) else description
+        label.setObjectName("settingDescription")
+        label.setWordWrap(True)
+        text.addWidget(label)
 
     row = QFrame()
     row.setObjectName("settingRow")

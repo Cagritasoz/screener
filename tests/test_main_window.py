@@ -1,9 +1,11 @@
 """Tests for the main window."""
 
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 
 from screener.ui.main_window import SIDEBAR_WIDTH, MainWindow
 
@@ -99,3 +101,25 @@ def test_window_from_a_missing_screen_comes_back_onto_a_screen(qt_app: QApplicat
 
     screen = qt_app.primaryScreen().availableGeometry()
     assert screen.contains(other.geometry().topLeft())
+
+
+def test_settings_fit_in_the_smallest_window(qt_app: QApplication) -> None:
+    window = MainWindow()
+    window.settings_page.show_data_folder(Path("C:/Users/A Long User Name/AppData/Local/Screener"))
+    window.show()
+    window.resize(window.minimumSize())
+    window.settings_button.click()
+
+    for row in range(window.settings_page.nav.count()):
+        window.settings_page.nav.setCurrentRow(row)
+        page = window.settings_page.pages.currentWidget()
+        assert page is not None
+        for label in page.findChildren(QLabel):
+            if label.wordWrap():
+                # Every line of the wrapped text fits in the label's height.
+                assert label.heightForWidth(label.width()) <= label.height(), label.text()
+            else:
+                assert label.sizeHint().width() <= label.width(), label.text()
+        for control in page.findChildren(QPushButton):
+            right = control.mapTo(window, control.rect().topRight()).x()
+            assert right < window.width(), control.text()

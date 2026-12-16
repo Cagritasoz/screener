@@ -1,13 +1,17 @@
 """Tests for running asyncio on Qt's event loop."""
 
 import asyncio
+import logging
 import time
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 from qasync import QEventLoop
 
+from screener import main
+from screener.infrastructure.log_setup import set_detailed_logging
 from screener.infrastructure.settings_file import SettingsStore
 from screener.infrastructure.single_instance import SingleInstance
 from screener.main import run
@@ -28,6 +32,12 @@ def test_qt_stays_responsive_during_slow_work(qt_app: QApplication) -> None:
     asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
 
     assert len(ticks) >= 5
+
+
+@pytest.fixture(autouse=True)
+def temporary_data_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Point the data folder at a temporary one, so no test touches the user's real folder."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
 
 
 def visible_window(qt_app: QApplication) -> MainWindow:
@@ -133,3 +143,48 @@ def test_changing_a_setting_saves_it(qt_app: QApplication, tmp_path: Path) -> No
 
     asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
     assert SettingsStore(path).settings.start_hidden is True
+
+
+def test_detailed_logging_starts_at_once_and_is_saved(qt_app: QApplication, tmp_path: Path) -> None:
+    path = tmp_path / "settings.json"
+    screener_logger = logging.getLogger("screener")
+
+    async def scenario() -> None:
+        app_task = asyncio.create_task(run(qt_app, SingleInstance("unused"), SettingsStore(path)))
+        await asyncio.sleep(0.1)
+
+        visible_window(qt_app).settings_page.detailed_logging.click()
+        assert screener_logger.level == logging.DEBUG
+
+        quit_from_tray(qt_app)
+        await asyncio.wait_for(app_task, timeout=5)
+
+    try:
+        asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
+    finally:
+        set_detailed_logging(False)
+    assert SettingsStore(path).settings.detailed_logging is True
+
+
+def test_folder_buttons_open_the_data_and_log_folders(
+    qt_app: QApplication, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[Path] = []
+    # Replaces the real function, so no Explorer windows open.
+    monkeypatch.setattr(main, "open_folder", opened.append)
+
+    async def scenario() -> None:
+        store = SettingsStore(tmp_path / "settings.json")
+        app_task = asyncio.create_task(run(qt_app, SingleInstance("unused"), store))
+        await asyncio.sleep(0.1)
+
+        page = visible_window(qt_app).settings_page
+        assert page.data_folder.toolTip() == str(tmp_path / "Screener")
+        page.open_data_folder.click()
+        page.open_log_folder.click()
+
+        quit_from_tray(qt_app)
+        await asyncio.wait_for(app_task, timeout=5)
+
+    asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
+    assert opened == [tmp_path / "Screener", tmp_path / "Screener" / "logs"]
