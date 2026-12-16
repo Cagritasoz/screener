@@ -9,6 +9,7 @@ from PySide6.QtSvg import QSvgRenderer
 ICON_DIR = Path(__file__).parent / "icons"
 LARGE_ICON_PATH = ICON_DIR / "screener.svg"
 SMALL_ICON_PATH = ICON_DIR / "screener-small.svg"
+SETTINGS_ICON_PATH = ICON_DIR / "settings.svg"
 
 # Sizes in pixels that use the simpler drawing. Thin lines disappear at these sizes, which the tray
 # and title bar use at 100%, 125% and 150% display scaling.

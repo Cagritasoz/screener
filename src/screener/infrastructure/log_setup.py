@@ -63,6 +63,11 @@ def configure_logging(log_dir: Path) -> RotatingFileHandler:
     return log_file
 
 
+def set_detailed_logging(enabled: bool) -> None:
+    """Also log Screener's debug messages, or go back to normal messages only."""
+    logging.getLogger("screener").setLevel(logging.DEBUG if enabled else logging.INFO)
+
+
 def allow_rotation(log_file: RotatingFileHandler) -> None:
     """Start a new file whenever the log gets too large.
 

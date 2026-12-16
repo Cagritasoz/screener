@@ -3,7 +3,8 @@
 The authoritative description of what Screener does and how it is built. The reasoning behind each
 choice is in [DECISIONS.md](DECISIONS.md), referenced here as ADR-001, ADR-002 and so on.
 
-**Status:** approved on 2026-12-12. Milestone 2 (desktop foundation) is in progress.
+**Status:** approved on 2026-12-12. Milestone 2 (desktop foundation) is complete, and Milestone 3
+(screenshot capture) is next.
 
 **How to read the labels**
 
@@ -87,7 +88,7 @@ The time targets are goals to measure in Milestones 3 and 12, not verified resul
 | Global hotkey | Windows `RegisterHotKey` | Reports conflicts and does not monitor typing (ADR-005) |
 | Image processing | Pillow | Validation, resizing and encoding |
 | Persistence | SQLite, SQLAlchemy, Alembic | Local, transactional and no server to run (ADR-007) |
-| Validation and settings | Pydantic, pydantic-settings | Typed configuration with clear errors |
+| Validation and settings | Pydantic | Typed settings, checked when read, with clear errors |
 | HTTP | httpx | Async client for ntfy, and for Ollama if no SDK is needed |
 | AI providers | Google GenAI SDK first | Free tier with image input (ADR-009) |
 | Credentials | keyring | Uses Windows Credential Manager (ADR-010) |
@@ -209,8 +210,9 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
 - Behind the conversation, a soft gradient of blue, violet and a little rose on the dark background, inspired
   by Gemini. It is painted in code, because Qt style sheets cannot draw it.
 - Thin, dark scrollbars without a light background.
-- Only effects Qt can draw: flat colors, borders, rounded corners, gradients and hover colors. No shadows,
-  blur or animations.
+- Only effects Qt can draw: flat colors, borders, rounded corners, gradients and hover colors. No shadows
+  or blur. The only animation is the on/off switch, whose knob slides in 150 ms like the switches in
+  Windows.
 - Built with Qt's Fusion style, a dark palette and the style sheet `ui/theme.qss`, applied in that order by
   `ui/theme.py`. The default Windows 11 style is not used, because it ignores some style sheet colors.
 
@@ -218,6 +220,8 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
 
 - The normal Windows title bar in dark mode, with minimize, maximize and close.
 - Close hides Screener in the tray. Quitting is done from the tray menu.
+- The window opens with the size, position and maximized state it had when it was last closed. If that
+  screen is gone, it opens on a screen that exists.
 - The icon is four selection corners around a camera, with a blue to violet gradient. Small sizes, such as
   the tray, use a simpler version with thicker lines.
 - Screener sets its own Windows app ID, so the taskbar shows its icon even when it runs as `python.exe`.
@@ -536,7 +540,7 @@ The order differs from the original plan where noted.
 |---|---|---|
 | **0** | **Environment and repository** (complete) | CI passes on GitHub, and `main` rejects direct pushes |
 | **1** | **Architecture documentation** (complete) | Both documents are reviewed, approved and merged |
-| **2** | **Desktop foundation** | The app runs from the tray, opens a window and exits cleanly. A second launch shows the first instance. Settings survive a restart. Logs are written to the data folder. An async task runs without freezing the window |
+| **2** | **Desktop foundation** (complete) | The app runs from the tray, opens a window and exits cleanly. A second launch shows the first instance. Settings survive a restart. Logs are written to the data folder. An async task runs without freezing the window |
 | **3** | **Screenshot capture** | The hotkey opens the overlay, and only the selected region is produced. Esc cancels. It is correct on two monitors with different scaling. A hotkey conflict shows a clear message |
 | **4** | **Persistence** (was 5) | Migrations create the schema in an empty folder and upgrade an existing database. Invalid state transitions are rejected. No database call runs on the UI thread |
 | **5** | **Image intake** (was 4) | Every completed selection produces one file and one `QUEUED` job. A simulated crash at any step leaves no damaged file and loses no saved screenshot |

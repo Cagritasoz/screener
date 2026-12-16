@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "pydantic>=2.14.4",
     "pyside6-essentials>=6.12.1",
     "qasync>=0.28.0",
 ]
@@ -46,7 +47,14 @@ line-ending = "lf"
 
 [tool.mypy]
 strict = true
+# Lets mypy check the arguments of Pydantic models, such as Settings(start_hidden=True).
+plugins = ["pydantic.mypy"]
 files = ["src", "tests"]
+
+[tool.pydantic-mypy]
+# Settings files may contain unknown fields, but a misspelled name in our code is a bug.
+init_forbid_extra = true
+init_typed = true
 
 [[tool.mypy.overrides]]
 module = "qasync"
