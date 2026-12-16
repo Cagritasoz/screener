@@ -10,9 +10,15 @@ from importlib.metadata import version
 from PySide6.QtWidgets import QApplication, QMessageBox
 from qasync import QEventLoop
 
+from screener.domain.settings import Settings
 from screener.infrastructure.app_id import set_app_id
-from screener.infrastructure.log_setup import allow_rotation, configure_logging
+from screener.infrastructure.log_setup import (
+    allow_rotation,
+    configure_logging,
+    set_detailed_logging,
+)
 from screener.infrastructure.paths import data_dir
+from screener.infrastructure.settings_file import load_settings
 from screener.infrastructure.single_instance import (
     SingleInstance,
     SingleInstanceError,
@@ -26,7 +32,7 @@ from screener.ui.tray_icon import TrayIcon
 logger = logging.getLogger(__name__)
 
 
-async def run(app: QApplication, instance: SingleInstance) -> None:
+async def run(app: QApplication, instance: SingleInstance, settings: Settings) -> None:
     """Show the window and tray icon, and wait until the user quits."""
     quit_event = asyncio.Event()
 
@@ -43,7 +49,8 @@ async def run(app: QApplication, instance: SingleInstance) -> None:
     instance.show_requested.connect(window.show_in_front)
 
     tray_icon.show()
-    window.show()
+    if not settings.start_hidden:
+        window.show()
 
     await quit_event.wait()
 
@@ -84,8 +91,12 @@ def main() -> int:
     # Allow rotation for first running instance.
     allow_rotation(log_file)
     logger.info("Screener %s started on %s", version("screener"), platform.platform())
+
+    settings = load_settings(data_dir() / "settings.json")
+    set_detailed_logging(settings.detailed_logging)
+    logger.debug("Settings: %s", settings)
     try:
-        asyncio.run(run(app, instance), loop_factory=lambda: QEventLoop(app))
+        asyncio.run(run(app, instance, settings), loop_factory=lambda: QEventLoop(app))
     finally:
         instance.close()
     logger.info("Screener stopped")

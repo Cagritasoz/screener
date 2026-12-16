@@ -87,7 +87,7 @@ The time targets are goals to measure in Milestones 3 and 12, not verified resul
 | Global hotkey | Windows `RegisterHotKey` | Reports conflicts and does not monitor typing (ADR-005) |
 | Image processing | Pillow | Validation, resizing and encoding |
 | Persistence | SQLite, SQLAlchemy, Alembic | Local, transactional and no server to run (ADR-007) |
-| Validation and settings | Pydantic, pydantic-settings | Typed configuration with clear errors |
+| Validation and settings | Pydantic | Typed settings, checked when read, with clear errors |
 | HTTP | httpx | Async client for ntfy, and for Ollama if no SDK is needed |
 | AI providers | Google GenAI SDK first | Free tier with image input (ADR-009) |
 | Credentials | keyring | Uses Windows Credential Manager (ADR-010) |
