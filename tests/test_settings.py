@@ -11,6 +11,7 @@ def test_defaults() -> None:
 
     assert settings.start_hidden is False
     assert settings.detailed_logging is False
+    assert settings.window_geometry is None
 
 
 def test_missing_fields_get_their_defaults() -> None:

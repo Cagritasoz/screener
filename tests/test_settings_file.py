@@ -3,9 +3,10 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from screener.domain.settings import Settings
-from screener.infrastructure.settings_file import load_settings, save_settings
+from screener.infrastructure.settings_file import SettingsStore, load_settings, save_settings
 
 
 @pytest.fixture
@@ -62,3 +63,47 @@ def test_damaged_file_is_replaced_by_the_next_save(path: Path) -> None:
     save_settings(Settings(start_hidden=True), path)
 
     assert load_settings(path) == Settings(start_hidden=True)
+
+
+def test_store_saves_every_change(path: Path) -> None:
+    store = SettingsStore(path)
+
+    store.update(start_hidden=True)
+
+    assert store.settings.start_hidden is True
+    assert load_settings(path) == Settings(start_hidden=True)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"start_hidden": "yes"}, {"window_geometry": 5}, {"start_hiden": True}],
+)
+def test_store_rejects_invalid_changes(path: Path, changes: dict[str, object]) -> None:
+    store = SettingsStore(path)
+
+    with pytest.raises(ValidationError):
+        store.update(**changes)
+
+    assert store.settings == Settings()
+    assert not path.exists()
+
+
+def test_store_does_not_write_when_nothing_changes(path: Path) -> None:
+    store = SettingsStore(path)
+
+    store.update(start_hidden=False)
+
+    assert not path.exists()
+
+
+def test_store_keeps_the_change_when_saving_fails(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A file where the folder should be makes saving fail.
+    (tmp_path / "Screener").write_text("", encoding="utf-8")
+    store = SettingsStore(tmp_path / "Screener" / "settings.json")
+
+    store.update(start_hidden=True)
+
+    assert store.settings.start_hidden is True
+    assert "Could not save the settings" in caplog.text

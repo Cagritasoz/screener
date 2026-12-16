@@ -10,7 +10,6 @@ from importlib.metadata import version
 from PySide6.QtWidgets import QApplication, QMessageBox
 from qasync import QEventLoop
 
-from screener.domain.settings import Settings
 from screener.infrastructure.app_id import set_app_id
 from screener.infrastructure.log_setup import (
     allow_rotation,
@@ -18,7 +17,7 @@ from screener.infrastructure.log_setup import (
     set_detailed_logging,
 )
 from screener.infrastructure.paths import data_dir
-from screener.infrastructure.settings_file import load_settings
+from screener.infrastructure.settings_file import SettingsStore
 from screener.infrastructure.single_instance import (
     SingleInstance,
     SingleInstanceError,
@@ -32,7 +31,7 @@ from screener.ui.tray_icon import TrayIcon
 logger = logging.getLogger(__name__)
 
 
-async def run(app: QApplication, instance: SingleInstance, settings: Settings) -> None:
+async def run(app: QApplication, instance: SingleInstance, store: SettingsStore) -> None:
     """Show the window and tray icon, and wait until the user quits."""
     quit_event = asyncio.Event()
 
@@ -40,6 +39,14 @@ async def run(app: QApplication, instance: SingleInstance, settings: Settings) -
     app.setWindowIcon(icon)
 
     window = MainWindow()
+    geometry = store.settings.window_geometry
+    if geometry is not None and not window.restore_saved_geometry(geometry):
+        logger.warning("Could not restore the window's size and position, using the default")
+
+    def save_geometry() -> None:
+        store.update(window_geometry=window.saved_geometry())
+
+    window.closed.connect(save_geometry)
 
     # With the app as its parent, tests can find the tray icon with app.findChild.
     tray_icon = TrayIcon(icon, app)
@@ -49,14 +56,18 @@ async def run(app: QApplication, instance: SingleInstance, settings: Settings) -
     instance.show_requested.connect(window.show_in_front)
 
     tray_icon.show()
-    if not settings.start_hidden:
+    if not store.settings.start_hidden:
         window.show()
 
     await quit_event.wait()
 
+    # If the window is hidden, its geometry was already saved when it was closed.
+    if window.isVisible():
+        save_geometry()
     tray_icon.hide()
     tray_icon.deleteLater()
     window.hide()
+    window.deleteLater()
 
 
 def main() -> int:
@@ -92,11 +103,11 @@ def main() -> int:
     allow_rotation(log_file)
     logger.info("Screener %s started on %s", version("screener"), platform.platform())
 
-    settings = load_settings(data_dir() / "settings.json")
-    set_detailed_logging(settings.detailed_logging)
-    logger.debug("Settings: %s", settings)
+    store = SettingsStore(data_dir() / "settings.json")
+    set_detailed_logging(store.settings.detailed_logging)
+    logger.debug("Settings: %s", store.settings)
     try:
-        asyncio.run(run(app, instance, settings), loop_factory=lambda: QEventLoop(app))
+        asyncio.run(run(app, instance, store), loop_factory=lambda: QEventLoop(app))
     finally:
         instance.close()
     logger.info("Screener stopped")

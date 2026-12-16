@@ -24,3 +24,9 @@ class Settings(BaseModel):
 
     detailed_logging: bool = False
     """Also write debug messages to the log file."""
+
+    window_geometry: str | None = None
+    """The window's size, position and maximized state, as text from the user interface.
+
+    None until the window is closed for the first time.
+    """

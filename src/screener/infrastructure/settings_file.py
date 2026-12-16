@@ -40,6 +40,37 @@ def load_settings(path: Path) -> Settings:
     return Settings()
 
 
+class SettingsStore:
+    """Holds the current settings and saves every change to the settings file."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._settings = load_settings(path)
+
+    @property
+    def settings(self) -> Settings:
+        """The current settings. Read-only: use update to change them."""
+        return self._settings
+
+    def update(self, **changes: object) -> None:
+        """Change some settings and save them.
+
+        Raises ValidationError if a change has the wrong type or an unknown name. Then nothing
+        changes.
+        """
+        # model_copy(update=...) would skip validation, so build and check a new object instead.
+        # The file may contain unknown fields, but a misspelled name here is a bug.
+        settings = Settings.model_validate(self._settings.model_dump() | changes, extra="forbid")
+        if settings == self._settings:
+            return
+        self._settings = settings
+        try:
+            save_settings(settings, self._path)
+        except OSError as error:
+            # The change still applies until Screener stops. Failing to save shouldn't stop the app.
+            logger.warning("Could not save the settings: %s", error)
+
+
 def save_settings(settings: Settings, path: Path) -> None:
     """Write the settings so that a crash never leaves a half-written file."""
     path.parent.mkdir(parents=True, exist_ok=True)

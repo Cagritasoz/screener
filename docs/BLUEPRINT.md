@@ -218,6 +218,8 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
 
 - The normal Windows title bar in dark mode, with minimize, maximize and close.
 - Close hides Screener in the tray. Quitting is done from the tray menu.
+- The window opens with the size, position and maximized state it had when it was last closed. If that
+  screen is gone, it opens on a screen that exists.
 - The icon is four selection corners around a camera, with a blue to violet gradient. Small sizes, such as
   the tray, use a simpler version with thicker lines.
 - Screener sets its own Windows app ID, so the taskbar shows its icon even when it runs as `python.exe`.
