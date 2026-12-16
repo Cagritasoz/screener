@@ -28,8 +28,9 @@ def test_window_background_is_dark(qt_app: QApplication) -> None:
     window = MainWindow()
     image = window.grab().toImage()
 
-    # The top right corner is in the content area, the top left one in the sidebar.
-    assert image.pixelColor(image.width() - 3, 2) == BACKGROUND
+    # The middle of the content area has no glow, and the sidebar is dark too.
+    content_middle = window.content_area.geometry().center()
+    assert image.pixelColor(content_middle.x(), content_middle.y() + 120) == BACKGROUND
     assert image.pixelColor(2, 2).lightness() < 40
 
 

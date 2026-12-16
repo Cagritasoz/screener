@@ -14,7 +14,7 @@ def test_window_starts_with_sidebar_and_empty_state(qt_app: QApplication) -> Non
     assert window.sidebar.width() == SIDEBAR_WIDTH
     assert isinstance(window.content, EmptyState)
     assert window.content.title.text() == "No screenshots yet"
-    assert window.content.x() == SIDEBAR_WIDTH
+    assert window.content_area.x() == SIDEBAR_WIDTH
 
 
 def test_window_has_no_quit_button(qt_app: QApplication) -> None:
