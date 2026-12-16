@@ -211,6 +211,8 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
 - Thin, dark scrollbars without a light background.
 - Only effects Qt can draw: flat colors, borders, rounded corners, gradients and hover colors. No shadows,
   blur or animations.
+- Built with Qt's Fusion style, a dark palette and the style sheet `ui/theme.qss`, applied in that order by
+  `ui/theme.py`. The default Windows 11 style is not used, because it ignores some style sheet colors.
 
 **Window and tray**
 
@@ -218,6 +220,7 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
 - Close hides Screener in the tray. Quitting is done from the tray menu.
 - The icon is four selection corners around a camera, with a blue to violet gradient. Small sizes, such as
   the tray, use a simpler version with thicker lines.
+- Screener sets its own Windows app ID, so the taskbar shows its icon even when it runs as `python.exe`.
 
 ---
 
