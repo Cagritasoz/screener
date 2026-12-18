@@ -286,10 +286,14 @@ This is normally `C:\Users\<name>\AppData\Local\Screener`, outside the source re
 
 **Hotkey**
 
-- The default is `Win+Shift+Q`, with Q for question. Utilities commonly use Win+Shift combinations, and
-  Windows itself uses `Win+Shift+S` for its own screenshots.
-- A hotkey must include Ctrl, Alt or Win. It may not include both Ctrl and Alt, because AltGr produces the
-  same combination, which is how Turkish keyboards type characters such as `@`.
+- The default is `Win+Shift+Q`, with Q for question. Microsoft reserves Windows key shortcuts for Windows
+  itself but does not block them, so a future update could claim this one. The risk is accepted because
+  normal apps rarely use these combinations, and the hotkey can be changed.
+- A hotkey needs at least two of Ctrl, Alt, Shift and Win. With only one, a choice such as `Ctrl+C` would
+  stop copying in every app. Print Screen is the exception and needs only Ctrl, Alt or Win.
+- Ctrl and Alt may not be combined, because AltGr produces the same combination, which is how Turkish
+  keyboards type characters such as `@`.
+- F12 is not allowed, because Windows reserves it for debuggers.
 - If Windows or another program already owns the hotkey, Screener says so and keeps running, and another
   one can be chosen in Settings.
 
