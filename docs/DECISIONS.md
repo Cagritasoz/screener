@@ -25,6 +25,7 @@ Why Screener is built the way it is. The resulting design is described in [BLUEP
 | [012](#adr-012-protected-main-with-squash-merges) | Protected main with squash merges | Accepted |
 | [013](#adr-013-short-answer-first-then-details) | Short answer first, then details | Accepted |
 | [014](#adr-014-named-mutex-and-named-pipe-for-a-single-instance) | Named mutex and named pipe for a single instance | Accepted |
+| [015](#adr-015-capture-the-screen-with-qt-instead-of-mss) | Capture the screen with Qt instead of MSS | Accepted |
 
 ---
 
@@ -334,3 +335,27 @@ Both names include the Windows username, and the pipe accepts only the same user
 copy is frozen, the new one reports it instead of exiting silently. If Windows cannot create the mutex or the
 pipe, Screener shows that error and does not start. Windows may refuse to put the window in front and flash
 its taskbar button instead. The code is specific to Windows.
+
+---
+
+## ADR-015: Capture the screen with Qt instead of MSS
+
+**Status:** Accepted, 2026-12-17. Replaces MSS from the original technology stack.
+
+**Context.** The selection overlay is drawn by Qt, which measures in scaled coordinates: at 150% scaling,
+100 units on screen are 150 pixels. MSS returns images in physical pixels, positioned by Windows. With
+monitors at different scaling, Screener would have to convert every selection between the two systems,
+which is where shifted or cut-off selections come from.
+
+**Decision.** Capture each monitor with `QScreen.grabWindow(0)`. The image comes with that monitor's
+scaling factor, so a selection made on the overlay converts to pixels with one multiplication. A
+selection stays on one monitor. Capture sits behind a small interface, so tests can use generated images.
+
+**Alternatives**
+
+- *MSS:* fast and widely used, but adds a dependency and a second coordinate system to convert from.
+
+**Consequences.** No new dependency, and one coordinate system for the overlay and the image. Capture speed
+must be measured against the 300 ms target. As with any capture method, protected content such as some
+video players appears black. Only one monitor is available for real tests, so two monitors with different
+scaling are tested with simulated screens until a second display is available.
