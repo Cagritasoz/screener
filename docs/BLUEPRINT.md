@@ -84,7 +84,7 @@ The time targets are goals to measure in Milestones 3 and 12, not verified resul
 | Dependencies | uv | One tool for Python versions, environments and locking (ADR-001) |
 | Desktop UI, tray, overlay | PySide6 | Official Qt bindings covering all three needs |
 | Async integration | asyncio + qasync | Lets UI and network code share one event loop (ADR-006) |
-| Screen capture | MSS | Fast capture across several monitors |
+| Screen capture | Qt (`QScreen.grabWindow`) | Same coordinates and scaling as the overlay (ADR-015) |
 | Global hotkey | Windows `RegisterHotKey` | Reports conflicts and does not monitor typing (ADR-005) |
 | Image processing | Pillow | Validation, resizing and encoding |
 | Persistence | SQLite, SQLAlchemy, Alembic | Local, transactional and no server to run (ADR-007) |
@@ -99,8 +99,8 @@ The time targets are goals to measure in Milestones 3 and 12, not verified resul
 
 Each dependency is added in the milestone that first needs it.
 
-**Changes from the original stack:** Watchdog is removed because no folder is watched (ADR-003), and
-`RegisterHotKey` replaces pynput (ADR-005).
+**Changes from the original stack:** Watchdog is removed because no folder is watched (ADR-003),
+`RegisterHotKey` replaces pynput (ADR-005), and Qt's own capture replaces MSS (ADR-015).
 
 ---
 
@@ -202,6 +202,8 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
 - **Before the first screenshot**, the window explains how to take one.
 - **Settings** replace the conversation, with pages for General, AI, Notifications, Storage and Advanced. Each
   setting appears in the milestone that makes it work.
+- **Capture hotkey** (Settings, General): click the button and press the new keys. Screener registers them
+  at once. If another program owns them, a message says so and the old hotkey stays.
 
 **Look**
 
@@ -226,6 +228,12 @@ invented. The Qt version follows it closely, but fonts and edges may differ slig
   the tray, use a simpler version with thicker lines.
 - Screener sets its own Windows app ID, so the taskbar shows its icon even when it runs as `python.exe`.
 
+**Screen selection**
+
+- Every monitor shows its frozen image, dimmed, with a crosshair cursor.
+- The part being selected is shown undimmed, with a thin border and its size in pixels.
+- Until Milestone 5 saves screenshots, the selected image is only shown in the window (section 8).
+
 ---
 
 ## 8. Screenshot capture
@@ -235,12 +243,16 @@ folder (ADR-003).
 
 1. While Screener runs, Windows notifies it when the hotkey is pressed. When Screener exits, the
    hotkey is released.
-2. Screener immediately captures every monitor **into memory**.
+2. Screener immediately captures every monitor **into memory**, using Qt (ADR-015).
 3. It shows that frozen image full-screen and dimmed, so the overlay itself can never appear in the
    screenshot (ADR-004).
-4. The user drags a rectangle. Esc or a right-click cancels.
+4. The user drags a rectangle. It stays on the monitor where the drag starts. A click without dragging
+   is ignored. Esc or a right-click cancels.
 5. The selection is cropped from the frozen image, and the rest is discarded.
 6. The cropped image is passed directly to intake, which saves it and creates the job.
+
+Until intake exists (Milestone 5), the cropped image is only shown in the window. It is never written to
+disk or the log, and it is gone after the next capture or when Screener quits.
 
 Pressing the hotkey while the overlay is already open does nothing.
 
@@ -272,8 +284,18 @@ This is normally `C:\Users\<name>\AppData\Local\Screener`, outside the source re
 - Every completed selection creates one job, even if it looks the same as an earlier one, because
   capturing again is a deliberate action.
 
-**Open (Milestone 3):** the default hotkey. `Ctrl+Alt+<letter>` is unsuitable because AltGr produces
-the same combination, which is how Turkish keyboards type characters such as `@`.
+**Hotkey**
+
+- The default is `Win+Shift+Q`, with Q for question. Microsoft reserves Windows key shortcuts for Windows
+  itself but does not block them, so a future update could claim this one. The risk is accepted because
+  normal apps rarely use these combinations, and the hotkey can be changed.
+- A hotkey needs at least two of Ctrl, Alt, Shift and Win. With only one, a choice such as `Ctrl+C` would
+  stop copying in every app. Print Screen is the exception and needs only Ctrl, Alt or Win.
+- Ctrl and Alt may not be combined, because AltGr produces the same combination, which is how Turkish
+  keyboards type characters such as `@`.
+- F12 is not allowed, because Windows reserves it for debuggers.
+- If Windows or another program already owns the hotkey, Screener says so and keeps running, and another
+  one can be chosen in Settings.
 
 ---
 
@@ -541,7 +563,7 @@ The order differs from the original plan where noted.
 | **0** | **Environment and repository** (complete) | CI passes on GitHub, and `main` rejects direct pushes |
 | **1** | **Architecture documentation** (complete) | Both documents are reviewed, approved and merged |
 | **2** | **Desktop foundation** (complete) | The app runs from the tray, opens a window and exits cleanly. A second launch shows the first instance. Settings survive a restart. Logs are written to the data folder. An async task runs without freezing the window |
-| **3** | **Screenshot capture** | The hotkey opens the overlay, and only the selected region is produced. Esc cancels. It is correct on two monitors with different scaling. A hotkey conflict shows a clear message |
+| **3** | **Screenshot capture** | The hotkey opens the overlay, and only the selected region is produced. Esc cancels. It is correct on one monitor at 100%, 125% and 150% scaling, and on two simulated monitors with different scaling in tests. A hotkey conflict shows a clear message |
 | **4** | **Persistence** (was 5) | Migrations create the schema in an empty folder and upgrade an existing database. Invalid state transitions are rejected. No database call runs on the UI thread |
 | **5** | **Image intake** (was 4) | Every completed selection produces one file and one `QUEUED` job. A simulated crash at any step leaves no damaged file and loses no saved screenshot |
 | **6** | **Job processing** | With a fake provider, 20 rapid jobs all finish within the concurrency limit. Jobs resume after a forced stop. Each error category behaves as in section 13 |
@@ -564,8 +586,8 @@ Screener becomes useful day to day after Milestone 10.
 | Risk or question | Plan | Milestone |
 |---|---|---|
 | qasync is a third-party project connecting Qt and asyncio | Test shutdown, cancellation and errors early. Only startup code refers to it, so it can be replaced | 2 |
-| Different monitor scaling may shift the selected region | Test on real monitors before building further on capture | 3 |
-| Default hotkey | Choose together, avoiding AltGr and common application shortcuts | 3 |
+| Different monitor scaling may shift the selected region | Capture with Qt in the overlay's coordinates (ADR-015). Test one monitor at 100%, 125% and 150%, and two simulated monitors. **Open:** a real check on two monitors with different scaling, once a second display is available | 3 |
+| Default hotkey | **Resolved:** `Win+Shift+Q`, which can be changed in Settings (section 8) | 3 |
 | Default Gemini model, and whether the free limits are enough | Compare free models on real screenshots | 7 |
 | Answering before explaining may reduce accuracy | Compare both orders on questions with known answers, for each default model (ADR-013) | 9 |
 | A 6 GB graphics card limits local model quality | Treat Ollama as the private option, and measure before recommending a model | 8 |
