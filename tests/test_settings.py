@@ -3,6 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
+from screener.domain.hotkey import Hotkey
 from screener.domain.settings import Settings
 
 
@@ -12,6 +13,38 @@ def test_defaults() -> None:
     assert settings.start_hidden is False
     assert settings.detailed_logging is False
     assert settings.window_geometry is None
+    assert settings.capture_hotkey == "Win+Shift+Q"
+
+
+def test_default_hotkey_follows_the_rules() -> None:
+    # Pydantic doesn't run validators on defaults, so a bad default would go unnoticed.
+    default = Settings().capture_hotkey
+
+    assert str(Hotkey.parse(default)) == default
+
+
+def test_hotkey_is_stored_in_its_normal_form() -> None:
+    settings = Settings.model_validate_json('{"capture_hotkey": "shift + win + q"}')
+
+    assert settings.capture_hotkey == "Win+Shift+Q"
+
+
+def test_invalid_hotkey_is_rejected_with_the_reason() -> None:
+    with pytest.raises(ValidationError) as caught:
+        Settings(capture_hotkey="Ctrl+C")
+
+    (problem,) = caught.value.errors()
+    assert problem["loc"] == ("capture_hotkey",)
+    assert problem["type"] == "value_error"
+    assert "at least two" in problem["msg"]
+
+
+def test_hotkey_must_be_text() -> None:
+    with pytest.raises(ValidationError) as caught:
+        Settings.model_validate_json('{"capture_hotkey": 5}')
+
+    (problem,) = caught.value.errors()
+    assert problem["type"] == "string_type"
 
 
 def test_missing_fields_get_their_defaults() -> None:

@@ -36,6 +36,7 @@ def test_saving_leaves_no_temporary_file(path: Path) -> None:
     [
         "{ this is not JSON",
         '{"start_hidden": "my secret value"}',
+        '{"capture_hotkey": "my secret value"}',
         "[]",
     ],
 )
@@ -76,7 +77,12 @@ def test_store_saves_every_change(path: Path) -> None:
 
 @pytest.mark.parametrize(
     "changes",
-    [{"start_hidden": "yes"}, {"window_geometry": 5}, {"start_hiden": True}],
+    [
+        {"start_hidden": "yes"},
+        {"window_geometry": 5},
+        {"start_hiden": True},
+        {"capture_hotkey": "Ctrl+C"},
+    ],
 )
 def test_store_rejects_invalid_changes(path: Path, changes: dict[str, object]) -> None:
     store = SettingsStore(path)

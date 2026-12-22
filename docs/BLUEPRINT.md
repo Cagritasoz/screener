@@ -293,7 +293,8 @@ This is normally `C:\Users\<name>\AppData\Local\Screener`, outside the source re
   stop copying in every app. Print Screen is the exception and needs only Ctrl, Alt or Win.
 - Ctrl and Alt may not be combined, because AltGr produces the same combination, which is how Turkish
   keyboards type characters such as `@`.
-- F12 is not allowed, because Windows reserves it for debuggers.
+- The key itself can be a letter from A to Z, a digit, F1 to F24, Print Screen, Space, Insert, Home, End,
+  Page Up or Page Down. F12 is not allowed, because Windows reserves it for debuggers.
 - If Windows or another program already owns the hotkey, Screener says so and keeps running, and another
   one can be chosen in Settings.
 
