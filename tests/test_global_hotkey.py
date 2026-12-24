@@ -1,0 +1,215 @@
+"""Tests for registering the capture hotkey with Windows.
+
+The hotkeys are real registrations, but the presses are fake WM_HOTKEY messages, so no key is
+pressed and the tests also run in CI. The combinations are ones no normal program uses.
+
+Windows lets only one process hold a hotkey, so these tests must not run in several processes at
+the same time.
+"""
+
+import subprocess
+import sys
+from collections.abc import Callable, Iterator
+
+import pytest
+from PySide6.QtWidgets import QApplication
+
+from screener.domain.hotkey import Hotkey
+from screener.infrastructure.global_hotkey import (
+    GlobalHotkey,
+    HotkeyTakenError,
+    modifier_flags,
+)
+
+Press = Callable[[int | None], None]
+
+FIRST = Hotkey.parse("Ctrl+Shift+F23")
+SECOND = Hotkey.parse("Alt+Shift+F24")
+
+# Holds a hotkey in a second process, like another program that already uses it.
+OTHER_PROGRAM = """
+import sys
+from PySide6.QtCore import QCoreApplication
+from screener.domain.hotkey import Hotkey
+from screener.infrastructure.global_hotkey import GlobalHotkey
+app = QCoreApplication([])
+GlobalHotkey(app).register(Hotkey.parse(sys.argv[1]))
+print("REGISTERED", flush=True)
+sys.stdin.read()
+"""
+
+
+@pytest.fixture
+def new_hotkey(qt_app: QApplication) -> Iterator[Callable[[], GlobalHotkey]]:
+    """Create GlobalHotkey objects that are released after the test, even if it fails."""
+    created: list[GlobalHotkey] = []
+
+    def create() -> GlobalHotkey:
+        created.append(GlobalHotkey(qt_app))
+        return created[-1]
+
+    yield create
+    for hotkey in created:
+        hotkey.close()
+
+
+def count_presses(hotkey: GlobalHotkey) -> list[None]:
+    presses: list[None] = []
+    hotkey.pressed.connect(lambda: presses.append(None))
+    return presses
+
+
+@pytest.fixture
+def press(qt_app: QApplication, post_hotkey_press: Press) -> Press:
+    """Fake a press of the hotkey with this id, and let Qt handle it."""
+
+    def press_and_handle(windows_id: int | None) -> None:
+        post_hotkey_press(windows_id)
+        qt_app.processEvents()
+
+    return press_and_handle
+
+
+def test_modifier_flags_never_repeat() -> None:
+    assert modifier_flags(Hotkey.parse("Win+Shift+Q")) == 0x8 | 0x4 | 0x4000
+    assert modifier_flags(Hotkey.parse("Win+Alt+Shift+A")) == 0x8 | 0x1 | 0x4 | 0x4000
+    assert modifier_flags(Hotkey.parse("Ctrl+Print Screen")) == 0x2 | 0x4000
+
+
+def test_press_emits_pressed(press: Press, new_hotkey: Callable[[], GlobalHotkey]) -> None:
+    hotkey = new_hotkey()
+    presses = count_presses(hotkey)
+    hotkey.register(FIRST)
+
+    press(hotkey.windows_id)
+
+    assert presses == [None]
+    assert hotkey.hotkey == FIRST
+
+
+def test_other_hotkey_messages_are_ignored(
+    press: Press, new_hotkey: Callable[[], GlobalHotkey]
+) -> None:
+    hotkey = new_hotkey()
+    presses = count_presses(hotkey)
+    hotkey.register(FIRST)
+    assert hotkey.windows_id is not None
+
+    press(hotkey.windows_id + 1000)
+
+    assert presses == []
+
+
+def test_nothing_is_pressed_after_unregister(
+    press: Press, new_hotkey: Callable[[], GlobalHotkey]
+) -> None:
+    hotkey = new_hotkey()
+    presses = count_presses(hotkey)
+    hotkey.register(FIRST)
+    old_id = hotkey.windows_id
+
+    hotkey.unregister()
+    press(old_id)
+
+    assert presses == []
+    assert hotkey.hotkey is None
+    assert hotkey.windows_id is None
+
+
+def test_hotkey_registered_twice_is_taken(new_hotkey: Callable[[], GlobalHotkey]) -> None:
+    new_hotkey().register(FIRST)
+
+    with pytest.raises(HotkeyTakenError, match=r"^Ctrl\+Shift\+F23 is already used") as caught:
+        new_hotkey().register(FIRST)
+    assert caught.value.hotkey == FIRST
+
+
+def test_hotkey_of_another_program_is_taken(new_hotkey: Callable[[], GlobalHotkey]) -> None:
+    command = [sys.executable, "-c", OTHER_PROGRAM, str(SECOND)]
+    with subprocess.Popen(
+        command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    ) as other:
+        try:
+            assert other.stdout is not None
+            assert other.stdout.readline().strip() == "REGISTERED"
+            with pytest.raises(HotkeyTakenError):
+                new_hotkey().register(SECOND)
+        finally:
+            assert other.stdin is not None
+            other.stdin.close()
+            other.wait(timeout=20)
+
+    # Windows released it when the other program exited.
+    new_hotkey().register(SECOND)
+
+
+def test_unregister_frees_the_hotkey(new_hotkey: Callable[[], GlobalHotkey]) -> None:
+    hotkey = new_hotkey()
+    hotkey.register(FIRST)
+
+    hotkey.unregister()
+
+    new_hotkey().register(FIRST)
+
+
+def test_unregister_without_hotkey_does_nothing(new_hotkey: Callable[[], GlobalHotkey]) -> None:
+    new_hotkey().unregister()
+
+
+def test_registering_the_same_hotkey_again_keeps_it(
+    press: Press, new_hotkey: Callable[[], GlobalHotkey]
+) -> None:
+    hotkey = new_hotkey()
+    presses = count_presses(hotkey)
+    hotkey.register(FIRST)
+
+    hotkey.register(FIRST)
+    press(hotkey.windows_id)
+
+    assert presses == [None]
+
+
+def test_new_hotkey_replaces_the_old_one(
+    press: Press, new_hotkey: Callable[[], GlobalHotkey]
+) -> None:
+    hotkey = new_hotkey()
+    presses = count_presses(hotkey)
+    hotkey.register(FIRST)
+    old_id = hotkey.windows_id
+
+    hotkey.register(SECOND)
+    press(old_id)
+    press(hotkey.windows_id)
+
+    assert presses == [None]
+    assert hotkey.hotkey == SECOND
+    new_hotkey().register(FIRST)  # The old one was released.
+
+
+def test_refused_hotkey_keeps_the_old_one(
+    press: Press, new_hotkey: Callable[[], GlobalHotkey]
+) -> None:
+    new_hotkey().register(SECOND)
+    hotkey = new_hotkey()
+    presses = count_presses(hotkey)
+    hotkey.register(FIRST)
+
+    with pytest.raises(HotkeyTakenError):
+        hotkey.register(SECOND)
+    press(hotkey.windows_id)
+
+    assert presses == [None]
+    assert hotkey.hotkey == FIRST
+
+
+def test_close_releases_the_hotkey(press: Press, new_hotkey: Callable[[], GlobalHotkey]) -> None:
+    hotkey = new_hotkey()
+    presses = count_presses(hotkey)
+    hotkey.register(FIRST)
+    old_id = hotkey.windows_id
+
+    hotkey.close()
+    press(old_id)
+
+    assert presses == []
+    new_hotkey().register(FIRST)
