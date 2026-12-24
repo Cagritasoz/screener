@@ -7,7 +7,7 @@ from ctypes import wintypes
 
 from PySide6.QtCore import QAbstractNativeEventFilter, QByteArray, QCoreApplication, QObject, Signal
 
-from screener.domain.hotkey import PRINT_SCREEN, Hotkey, Modifier
+from screener.domain.hotkey import Hotkey, Modifier, key_code
 
 logger = logging.getLogger(__name__)
 
@@ -21,19 +21,6 @@ MODIFIER_FLAGS = {
     Modifier.SHIFT: 0x0004,
     Modifier.WIN: 0x0008,
 }
-
-# Windows names keys by number, its virtual-key code. Letters and digits use their ASCII code, and
-# F1 to F24 follow each other from 0x70.
-NAMED_KEY_CODES = {
-    "Space": 0x20,
-    "Page Up": 0x21,
-    "Page Down": 0x22,
-    "End": 0x23,
-    "Home": 0x24,
-    PRINT_SCREEN: 0x2C,
-    "Insert": 0x2D,
-}
-VK_F1 = 0x70
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
 _user32.RegisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT]
@@ -52,15 +39,6 @@ class HotkeyTakenError(Exception):
     def __init__(self, hotkey: Hotkey) -> None:
         super().__init__(f"{hotkey} is already used by another program.")
         self.hotkey = hotkey
-
-
-def key_code(key: str) -> int:
-    """Return the Windows virtual-key code of a key allowed in a Hotkey."""
-    if key in NAMED_KEY_CODES:
-        return NAMED_KEY_CODES[key]
-    if key.startswith("F") and key[1:].isdigit():
-        return VK_F1 + int(key[1:]) - 1
-    return ord(key)
 
 
 def modifier_flags(hotkey: Hotkey) -> int:

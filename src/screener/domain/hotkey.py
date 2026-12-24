@@ -30,6 +30,38 @@ KEYS = (
     "Page Down",
 )
 
+# Windows names keys by number, its virtual-key code. Letters and digits use their ASCII code, and
+# F1 to F24 follow each other from 0x70. Recording the code of the pressed key, not its letter,
+# registers exactly that key on the current keyboard layout.
+NAMED_KEY_CODES = {
+    "Space": 0x20,
+    "Page Up": 0x21,
+    "Page Down": 0x22,
+    "End": 0x23,
+    "Home": 0x24,
+    PRINT_SCREEN: 0x2C,
+    "Insert": 0x2D,
+}
+VK_F1 = 0x70
+
+
+def key_code(key: str) -> int:
+    """Return the Windows virtual-key code of a key allowed in a Hotkey."""
+    if key in NAMED_KEY_CODES:
+        return NAMED_KEY_CODES[key]
+    if key.startswith("F") and key[1:].isdigit():
+        return VK_F1 + int(key[1:]) - 1
+    return ord(key)
+
+
+KEYS_BY_CODE = {key_code(key): key for key in KEYS}
+
+
+def key_for_code(code: int) -> str | None:
+    """Return the key with this virtual-key code, or None if hotkeys can't use that key."""
+    return KEYS_BY_CODE.get(code)
+
+
 # Finds the normal spelling of a name, however it was typed. Looking names up is safer than calling
 # upper(), which would turn the Turkish dotless i into a normal I.
 MODIFIERS_BY_NAME = {modifier.casefold(): modifier for modifier in Modifier}

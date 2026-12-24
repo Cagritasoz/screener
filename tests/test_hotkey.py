@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from screener.domain.hotkey import KEYS, Hotkey, Modifier
+from screener.domain.hotkey import KEYS, Hotkey, Modifier, key_code, key_for_code
 
 
 def test_parse_reads_modifiers_and_key() -> None:
@@ -86,3 +86,38 @@ def test_hotkey_cannot_be_changed() -> None:
 
     with pytest.raises(dataclasses.FrozenInstanceError):
         hotkey.key = "W"  # type: ignore[misc]
+
+
+def test_key_codes_match_windows() -> None:
+    expected = {
+        "A": 0x41,
+        "Z": 0x5A,
+        "0": 0x30,
+        "9": 0x39,
+        "F1": 0x70,
+        "F12": 0x7B,
+        "F24": 0x87,
+        "Print Screen": 0x2C,
+        "Space": 0x20,
+        "Insert": 0x2D,
+        "Home": 0x24,
+        "End": 0x23,
+        "Page Up": 0x21,
+        "Page Down": 0x22,
+    }
+    assert {key: key_code(key) for key in expected} == expected
+
+
+def test_every_allowed_key_has_its_own_code() -> None:
+    assert len({key_code(key) for key in KEYS}) == len(KEYS)
+
+
+def test_codes_lead_back_to_their_key() -> None:
+    assert all(key_for_code(key_code(key)) == key for key in KEYS)
+
+
+def test_unusable_codes_have_no_key() -> None:
+    tab, numpad_1, turkish_i = 0x09, 0x61, 0xDE
+    assert key_for_code(tab) is None
+    assert key_for_code(numpad_1) is None
+    assert key_for_code(turkish_i) is None

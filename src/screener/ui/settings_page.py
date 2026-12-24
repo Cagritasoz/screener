@@ -14,7 +14,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from screener.domain.hotkey import Hotkey
 from screener.domain.settings import Settings
+from screener.ui.hotkey_button import HotkeyButton
 from screener.ui.toggle_switch import ToggleSwitch
 
 NAV_WIDTH = 190
@@ -23,6 +25,9 @@ ROWS_MAX_WIDTH = 640
 # An invisible character where a line may break. Qt only wraps text at spaces otherwise.
 ZERO_WIDTH_SPACE = "\u200b"
 
+HOTKEY_DESCRIPTION = "Starts a capture from any program."
+RECORDING_DESCRIPTION = "Hold two of Win, Ctrl, Alt and Shift, then press a key. Esc cancels."
+
 
 class SettingsPage(QWidget):
     """A list of pages on the left, and the settings of the selected page on the right.
@@ -30,6 +35,8 @@ class SettingsPage(QWidget):
     This class only shows settings and reports changes. It doesn't save anything itself.
     """
 
+    capture_hotkey_changed = Signal(object)
+    """A new, valid Hotkey was recorded. Show the saved one afterwards with show_hotkey."""
     start_hidden_changed = Signal(bool)
     detailed_logging_changed = Signal(bool)
     open_data_folder_requested = Signal()
@@ -38,6 +45,14 @@ class SettingsPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
         # A signal can be connected to another signal, which passes the value on.
+        self.capture_hotkey = HotkeyButton()
+        self.capture_hotkey.setObjectName("hotkeyButton")
+        # setting_row leaves buttons their own text, but this one only shows keys.
+        self.capture_hotkey.setAccessibleName("Capture hotkey")
+        self.capture_hotkey.recorded.connect(self.capture_hotkey_changed)
+        self.capture_hotkey.recording_changed.connect(self._on_recording_changed)
+        self.capture_hotkey.rejected.connect(self.show_hotkey_problem)
+        self.hotkey_description = QLabel(HOTKEY_DESCRIPTION)
         self.start_hidden = ToggleSwitch()
         self.start_hidden.toggled.connect(self.start_hidden_changed)
         self.detailed_logging = ToggleSwitch()
@@ -67,11 +82,12 @@ class SettingsPage(QWidget):
             "General",
             "How Screener starts and runs.",
             [
+                setting_row("Capture hotkey", self.capture_hotkey, self.hotkey_description),
                 setting_row(
                     "Start hidden in the tray",
                     self.start_hidden,
                     "Don't open this window when Screener starts.",
-                )
+                ),
             ],
         )
         self._add_page(
@@ -102,8 +118,17 @@ class SettingsPage(QWidget):
 
     def show_settings(self, settings: Settings) -> None:
         """Set every control to the value in the settings."""
+        self.capture_hotkey.show_hotkey(Hotkey.parse(settings.capture_hotkey))
         self.start_hidden.setChecked(settings.start_hidden)
         self.detailed_logging.setChecked(settings.detailed_logging)
+
+    def show_hotkey(self, hotkey: Hotkey) -> None:
+        """Show the saved capture hotkey. A problem with it is shown with show_hotkey_problem."""
+        self.capture_hotkey.show_hotkey(hotkey)
+
+    def show_hotkey_problem(self, message: str) -> None:
+        """Explain below the hotkey why the keys can't be used, until recording starts again."""
+        self._set_hotkey_description(message, problem=True)
 
     def show_data_folder(self, path: Path) -> None:
         """Show where Screener keeps its files."""
@@ -111,6 +136,18 @@ class SettingsPage(QWidget):
         # This makes copied text contain invisible characters, so the tooltip shows the plain path.
         self.data_folder.setText(str(path).replace("\\", "\\" + ZERO_WIDTH_SPACE))
         self.data_folder.setToolTip(str(path))
+
+    def _on_recording_changed(self, recording: bool) -> None:
+        self._set_hotkey_description(
+            RECORDING_DESCRIPTION if recording else HOTKEY_DESCRIPTION, problem=False
+        )
+
+    def _set_hotkey_description(self, text: str, problem: bool) -> None:
+        self.hotkey_description.setText(text)
+        # The style sheet colors it with [problem="true"], and reads the property on polish.
+        self.hotkey_description.setProperty("problem", problem)
+        self.hotkey_description.style().unpolish(self.hotkey_description)
+        self.hotkey_description.style().polish(self.hotkey_description)
 
     def _add_page(self, title: str, subtitle: str, rows: list[QFrame]) -> None:
         title_label = QLabel(title)

@@ -7,7 +7,8 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication
 from qasync import QEventLoop
 
@@ -299,12 +300,15 @@ def test_taken_hotkey_is_reported_and_screener_keeps_running(
     other_program = GlobalHotkey(qt_app)
     other_program.register(TEST_HOTKEY)
     store = SettingsStore(tmp_path / "settings.json")
+    settings_page_text = ""
 
     async def scenario() -> None:
         app_task = asyncio.create_task(run(qt_app, SingleInstance("unused"), store, hotkey))
         await asyncio.sleep(0.1)
+        nonlocal settings_page_text
         assert hotkey.hotkey is None
         assert visible_window(qt_app).isVisible()
+        settings_page_text = visible_window(qt_app).settings_page.hotkey_description.text()
 
         quit_from_tray(qt_app)
         await asyncio.wait_for(app_task, timeout=5)
@@ -318,6 +322,7 @@ def test_taken_hotkey_is_reported_and_screener_keeps_running(
     )
     assert tray_messages == [("Capture hotkey unavailable", message)]
     assert f"No capture hotkey: {message}" in caplog.messages
+    assert settings_page_text == "Ctrl+Shift+F22 is already used by another program."
     # The setting is kept, so the hotkey works again once the other program releases it.
     assert store.settings.capture_hotkey == str(TEST_HOTKEY)
 
@@ -343,5 +348,113 @@ def test_other_refusal_is_reported(
 
     asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
     assert tray_messages == [
-        ("Capture hotkey unavailable", "Windows refused the hotkey Ctrl+Shift+F22: Access denied")
+        (
+            "Capture hotkey unavailable",
+            "Windows refused the hotkey Ctrl+Shift+F22: Access denied. "
+            "Choose another hotkey in Settings.",
+        )
     ]
+
+
+NEW_HOTKEY = Hotkey.parse("Ctrl+Shift+F21")
+
+
+def record_new_hotkey(qt_app: QApplication) -> None:
+    """Click the hotkey button in the settings and press Ctrl+Shift+F21."""
+    button = visible_window(qt_app).settings_page.capture_hotkey
+    button.click()
+    modifiers = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    vk_f21 = 0x84
+    QApplication.sendEvent(
+        button, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F21, modifiers, 0, vk_f21, 0)
+    )
+
+
+def test_recorded_hotkey_is_registered_and_saved(
+    qt_app: QApplication, hotkey: GlobalHotkey, tmp_path: Path
+) -> None:
+    path = tmp_path / "settings.json"
+
+    async def scenario() -> None:
+        app_task = asyncio.create_task(
+            run(qt_app, SingleInstance("unused"), SettingsStore(path), hotkey)
+        )
+        await asyncio.sleep(0.1)
+
+        record_new_hotkey(qt_app)
+        assert hotkey.hotkey == NEW_HOTKEY
+        assert visible_window(qt_app).settings_page.capture_hotkey.text() == "Ctrl+Shift+F21"
+
+        quit_from_tray(qt_app)
+        await asyncio.wait_for(app_task, timeout=5)
+
+    asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
+    assert SettingsStore(path).settings.capture_hotkey == "Ctrl+Shift+F21"
+    # The old one was released.
+    other = GlobalHotkey(qt_app)
+    try:
+        other.register(TEST_HOTKEY)
+    finally:
+        other.close()
+
+
+def test_refused_hotkey_keeps_the_old_one(
+    qt_app: QApplication, hotkey: GlobalHotkey, tmp_path: Path
+) -> None:
+    path = tmp_path / "settings.json"
+    other_program = GlobalHotkey(qt_app)
+    other_program.register(NEW_HOTKEY)
+
+    async def scenario() -> None:
+        app_task = asyncio.create_task(
+            run(qt_app, SingleInstance("unused"), SettingsStore(path), hotkey)
+        )
+        await asyncio.sleep(0.1)
+
+        record_new_hotkey(qt_app)
+        page = visible_window(qt_app).settings_page
+        assert hotkey.hotkey == TEST_HOTKEY
+        assert page.capture_hotkey.text() == "Ctrl+Shift+F22"
+        assert page.hotkey_description.text() == (
+            "Ctrl+Shift+F21 is already used by another program."
+        )
+
+        quit_from_tray(qt_app)
+        await asyncio.wait_for(app_task, timeout=5)
+
+    try:
+        asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
+    finally:
+        other_program.close()
+    assert SettingsStore(path).settings.capture_hotkey == str(TEST_HOTKEY)
+
+
+def test_pressing_the_current_hotkey_while_recording_changes_nothing(
+    qt_app: QApplication,
+    hotkey: GlobalHotkey,
+    tmp_path: Path,
+    post_hotkey_press: Callable[[int | None], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="screener")
+    store = SettingsStore(tmp_path / "settings.json")
+
+    async def scenario() -> None:
+        app_task = asyncio.create_task(run(qt_app, SingleInstance("unused"), store, hotkey))
+        await asyncio.sleep(0.1)
+        button = visible_window(qt_app).settings_page.capture_hotkey
+        button.click()
+
+        # Windows turns the keys of a registered hotkey into WM_HOTKEY, so the button never
+        # sees them.
+        post_hotkey_press(hotkey.windows_id)
+        await asyncio.sleep(0.1)
+        assert not button.is_recording
+        assert button.text() == "Ctrl+Shift+F22"
+
+        quit_from_tray(qt_app)
+        await asyncio.wait_for(app_task, timeout=5)
+
+    asyncio.run(scenario(), loop_factory=lambda: QEventLoop(qt_app))
+    assert "Capture hotkey pressed" not in caplog.messages
+    assert store.settings.capture_hotkey == str(TEST_HOTKEY)

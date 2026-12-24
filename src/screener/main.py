@@ -78,11 +78,36 @@ async def run(
     if not store.settings.start_hidden:
         window.show()
 
-    # Until capturing exists, a press is only logged.
-    hotkey.pressed.connect(lambda: logger.info("Capture hotkey pressed"))
+    def on_hotkey_pressed() -> None:
+        if settings_page.capture_hotkey.is_recording:
+            # Windows kept these keys from the button, because they already are the hotkey.
+            settings_page.capture_hotkey.stop_recording()
+            return
+        # Until capturing exists, a press is only logged.
+        logger.info("Capture hotkey pressed")
+
+    def change_capture_hotkey(new: Hotkey) -> None:
+        problem = register_or_explain(hotkey, new)
+        if problem is None:
+            store.update(capture_hotkey=str(new))
+        else:
+            # Windows still has the previous hotkey, if it had one.
+            logger.warning("Kept the capture hotkey: %s", problem)
+            settings_page.show_hotkey_problem(problem)
+        settings_page.show_hotkey(Hotkey.parse(store.settings.capture_hotkey))
+
+    hotkey.pressed.connect(on_hotkey_pressed)
+    settings_page.capture_hotkey_changed.connect(change_capture_hotkey)
 
     try:
-        register_hotkey(hotkey, Hotkey.parse(store.settings.capture_hotkey), tray_icon)
+        problem = register_or_explain(hotkey, Hotkey.parse(store.settings.capture_hotkey))
+        if problem is not None:
+            message = f"{problem} Choose another hotkey in Settings."
+            logger.warning("No capture hotkey: %s", message)
+            tray_icon.showMessage(
+                "Capture hotkey unavailable", message, QSystemTrayIcon.MessageIcon.Warning
+            )
+            settings_page.show_hotkey_problem(problem)
         await quit_event.wait()
     finally:
         # Runs even if the task is cancelled, for example by Ctrl+C or a failing test, so the tray
@@ -97,20 +122,17 @@ async def run(
         window.deleteLater()
 
 
-def register_hotkey(hotkey: GlobalHotkey, new: Hotkey, tray_icon: TrayIcon) -> None:
-    """Register the capture hotkey. If Windows refuses, say so and keep running without it."""
+def register_or_explain(hotkey: GlobalHotkey, new: Hotkey) -> str | None:
+    """Register a new capture hotkey, or return why Windows refused it."""
     try:
         hotkey.register(new)
     except HotkeyTakenError as error:
-        message = f"{error} Choose another hotkey in Settings."
+        return str(error)
     except OSError as error:
-        message = f"Windows refused the hotkey {new}: {error.strerror}"
-    else:
-        return
-    logger.warning("No capture hotkey: %s", message)
-    tray_icon.showMessage(
-        "Capture hotkey unavailable", message, QSystemTrayIcon.MessageIcon.Warning
-    )
+        # Windows' own texts end with a period, but not every OSError's does.
+        reason = (error.strerror or str(error)).rstrip(".")
+        return f"Windows refused the hotkey {new}: {reason}."
+    return None
 
 
 def main() -> int:

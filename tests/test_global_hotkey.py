@@ -14,11 +14,10 @@ from collections.abc import Callable, Iterator
 import pytest
 from PySide6.QtWidgets import QApplication
 
-from screener.domain.hotkey import KEYS, Hotkey
+from screener.domain.hotkey import Hotkey
 from screener.infrastructure.global_hotkey import (
     GlobalHotkey,
     HotkeyTakenError,
-    key_code,
     modifier_flags,
 )
 
@@ -69,30 +68,6 @@ def press(qt_app: QApplication, post_hotkey_press: Press) -> Press:
         qt_app.processEvents()
 
     return press_and_handle
-
-
-def test_key_codes_match_windows() -> None:
-    expected = {
-        "A": 0x41,
-        "Z": 0x5A,
-        "0": 0x30,
-        "9": 0x39,
-        "F1": 0x70,
-        "F12": 0x7B,
-        "F24": 0x87,
-        "Print Screen": 0x2C,
-        "Space": 0x20,
-        "Insert": 0x2D,
-        "Home": 0x24,
-        "End": 0x23,
-        "Page Up": 0x21,
-        "Page Down": 0x22,
-    }
-    assert {key: key_code(key) for key in expected} == expected
-
-
-def test_every_allowed_key_has_its_own_code() -> None:
-    assert len({key_code(key) for key in KEYS}) == len(KEYS)
 
 
 def test_modifier_flags_never_repeat() -> None:
