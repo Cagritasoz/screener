@@ -7,10 +7,12 @@ import platform
 import sys
 from importlib.metadata import version
 
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 from qasync import QEventLoop
 
+from screener.domain.hotkey import Hotkey
 from screener.infrastructure.app_id import set_app_id
+from screener.infrastructure.global_hotkey import GlobalHotkey, HotkeyTakenError
 from screener.infrastructure.log_setup import (
     allow_rotation,
     configure_logging,
@@ -32,8 +34,10 @@ from screener.ui.tray_icon import TrayIcon
 logger = logging.getLogger(__name__)
 
 
-async def run(app: QApplication, instance: SingleInstance, store: SettingsStore) -> None:
-    """Show the window and tray icon, and wait until the user quits."""
+async def run(
+    app: QApplication, instance: SingleInstance, store: SettingsStore, hotkey: GlobalHotkey
+) -> None:
+    """Show the window and tray icon, register the hotkey, and wait until the user quits."""
     quit_event = asyncio.Event()
 
     icon = app_icon()
@@ -74,7 +78,11 @@ async def run(app: QApplication, instance: SingleInstance, store: SettingsStore)
     if not store.settings.start_hidden:
         window.show()
 
+    # Until capturing exists, a press is only logged.
+    hotkey.pressed.connect(lambda: logger.info("Capture hotkey pressed"))
+
     try:
+        register_hotkey(hotkey, Hotkey.parse(store.settings.capture_hotkey), tray_icon)
         await quit_event.wait()
     finally:
         # Runs even if the task is cancelled, for example by Ctrl+C or a failing test, so the tray
@@ -82,10 +90,27 @@ async def run(app: QApplication, instance: SingleInstance, store: SettingsStore)
         # If the window is hidden, its geometry was already saved when it was closed.
         if window.isVisible():
             save_geometry()
+        hotkey.unregister()
         tray_icon.hide()
         tray_icon.deleteLater()
         window.hide()
         window.deleteLater()
+
+
+def register_hotkey(hotkey: GlobalHotkey, new: Hotkey, tray_icon: TrayIcon) -> None:
+    """Register the capture hotkey. If Windows refuses, say so and keep running without it."""
+    try:
+        hotkey.register(new)
+    except HotkeyTakenError as error:
+        message = f"{error} Choose another hotkey in Settings."
+    except OSError as error:
+        message = f"Windows refused the hotkey {new}: {error.strerror}"
+    else:
+        return
+    logger.warning("No capture hotkey: %s", message)
+    tray_icon.showMessage(
+        "Capture hotkey unavailable", message, QSystemTrayIcon.MessageIcon.Warning
+    )
 
 
 def main() -> int:
@@ -124,9 +149,11 @@ def main() -> int:
     store = SettingsStore(data_dir() / "settings.json")
     set_detailed_logging(store.settings.detailed_logging)
     logger.debug("Settings: %s", store.settings)
+    hotkey = GlobalHotkey(app)
     try:
-        asyncio.run(run(app, instance, store), loop_factory=lambda: QEventLoop(app))
+        asyncio.run(run(app, instance, store, hotkey), loop_factory=lambda: QEventLoop(app))
     finally:
+        hotkey.close()
         instance.close()
     logger.info("Screener stopped")
     return 0
