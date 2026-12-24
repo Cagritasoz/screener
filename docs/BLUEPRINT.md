@@ -297,6 +297,9 @@ This is normally `C:\Users\<name>\AppData\Local\Screener`, outside the source re
   Page Up or Page Down. F12 is not allowed, because Windows reserves it for debuggers.
 - If Windows or another program already owns the hotkey, Screener says so and keeps running, and another
   one can be chosen in Settings.
+- Holding the keys down starts only one capture.
+- A press while a Screener window is being moved or resized is lost, because Windows handles messages
+  itself during that time. Pressing again works.
 
 ---
 
